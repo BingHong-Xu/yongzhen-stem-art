@@ -318,7 +318,7 @@ const App = {
 
           <div class="p-4 pt-0">
             <button type="button" onclick="App.openVideoModal('${tut.url || tut.video_url}', '${encodeURIComponent(tut.title)}')" class="w-full py-2.5 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs sm:text-sm font-semibold border border-slate-700 flex items-center justify-center gap-1.5 transition-all touch-target">
-              <i data-lucide="youtube" class="w-4 h-4 text-red-500 flex-shrink-0"></i> 開啟教學示範
+              <i data-lucide="play-circle" class="w-4 h-4 text-red-500 flex-shrink-0"></i> 開啟教學示範
             </button>
           </div>
         </div>
@@ -915,7 +915,7 @@ const App = {
         rawLinkEl.classList.remove('hidden');
         rawLinkEl.href = media.linkUrl;
         rawLinkEl.target = '_blank';
-        rawLinkEl.innerHTML = '<i data-lucide="youtube" class="w-4 h-4 text-red-400"></i> 前往 YouTube 觀看';
+        rawLinkEl.innerHTML = '<i data-lucide="play-circle" class="w-4 h-4 text-red-400"></i> 前往 YouTube 觀看';
       }
     } else if (media.type === 'link') {
       if (imgEl) imgEl.classList.add('hidden');
