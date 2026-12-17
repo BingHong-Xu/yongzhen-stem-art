@@ -1,5 +1,5 @@
 /**
- * Main Application Logic for Yongzhen STEM+Art Showcase (Curated & Restructured)
+ * Main Application Logic for Yongzhen STEM+Art Showcase (Curated, Restructured & RWD Optimized)
  */
 
 const App = {
@@ -8,14 +8,36 @@ const App = {
   currentTab: 'artworks', // 'artworks' or 'process'
   searchQuery: '',
   currentPage: 1,
-  pageSize: 18,
+  pageSize: 20,
   filteredWorks: [],
   currentLightboxIndex: -1,
   touchStartX: 0,
+  touchStartY: 0,
   touchEndX: 0,
+  touchEndY: 0,
+  lastWindowWidth: window.innerWidth,
 
   async init() {
-    this.data = await DataHelper.loadData();
+    // Initialize core UI interactions first so navigation & modals always work
+    this.initNavigation();
+    this.initLightbox();
+    this.initVideoModal();
+
+    if (window.lucide) {
+      lucide.createIcons();
+    }
+
+    try {
+      if (window.DataHelper && typeof window.DataHelper.loadData === 'function') {
+        this.data = await window.DataHelper.loadData();
+      } else {
+        this.data = window.YONGZHEN_RAW_DATA || window.PADLET_ARCHIVE_DATA || null;
+      }
+    } catch (err) {
+      console.error('Data load error, falling back to local dataset:', err);
+      this.data = window.YONGZHEN_RAW_DATA || window.PADLET_ARCHIVE_DATA || null;
+    }
+
     if (!this.data) {
       console.error('Failed to load dataset');
       return;
@@ -29,9 +51,6 @@ const App = {
     this.renderTutorials();
     this.renderDocuments();
     this.initGallery();
-    this.initLightbox();
-    this.initVideoModal();
-    this.initNavigation();
 
     // Initialize Interactive Labs
     if (window.AestheticLabs) {
@@ -42,15 +61,19 @@ const App = {
       lucide.createIcons();
     }
 
+    // Only refresh pagination layout when viewport width actually changes (avoids mobile URL-bar scroll flicker)
     let resizeTimer;
     window.addEventListener('resize', () => {
+      const currentW = window.innerWidth;
+      if (currentW === this.lastWindowWidth) return;
+      this.lastWindowWidth = currentW;
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        this.renderGallery();
-      }, 200);
+        this.renderPagination();
+      }, 180);
     });
 
-    console.log('永貞國小跨領域美感成果網站 重構完成！');
+    console.log('永貞國小跨領域美感成果網站 載入完成！');
   },
 
   // --- Hero Stats Counter Animation ---
@@ -66,7 +89,7 @@ const App = {
       const el = document.getElementById(s.id);
       if (!el) return;
       let count = 0;
-      const step = Math.ceil(s.target / 35);
+      const step = Math.max(1, Math.ceil(s.target / 35));
       const timer = setInterval(() => {
         count += step;
         if (count >= s.target) {
@@ -97,18 +120,18 @@ const App = {
 
       return `
         <div class="glass-card p-5 sm:p-6 rounded-2xl relative overflow-hidden group hover:border-indigo-500/50 transition-all flex flex-col justify-between">
-          <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-indigo-500/10 rounded-full blur-xl group-hover:bg-indigo-500/20 transition-all"></div>
+          <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-indigo-500/10 rounded-full blur-xl group-hover:bg-indigo-500/20 transition-all pointer-events-none"></div>
           <div>
             <div class="flex items-center gap-3.5 mb-3.5">
               <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-tr ${grad} flex items-center justify-center text-white shadow-lg group-hover:scale-105 transition-transform flex-shrink-0">
                 <i data-lucide="${member.icon || 'user'}" class="w-5 h-5 sm:w-6 sm:h-6"></i>
               </div>
-              <div>
-                <h4 class="text-base sm:text-lg font-bold text-white group-hover:text-indigo-200 transition-colors">${member.name}</h4>
-                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 border border-indigo-500/30">${member.role}</span>
+              <div class="min-w-0">
+                <h4 class="text-base sm:text-lg font-bold text-white group-hover:text-indigo-200 transition-colors leading-snug">${member.name}</h4>
+                <span class="inline-block mt-0.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-indigo-300 border border-indigo-500/30">${member.role}</span>
               </div>
             </div>
-            <p class="text-slate-300 text-xs sm:text-sm leading-relaxed">${member.responsibility}</p>
+            <p class="text-slate-300 text-sm leading-relaxed">${member.responsibility}</p>
           </div>
         </div>
       `;
@@ -131,36 +154,36 @@ const App = {
       const col = pavilionColorMap[p.id] || pavilionColorMap.part1;
 
       return `
-        <div class="glass-card pavilion-${p.id} p-6 sm:p-8 rounded-3xl relative overflow-hidden group transition-all flex flex-col justify-between">
+        <div class="glass-card pavilion-${p.id} p-5 sm:p-7 rounded-3xl relative overflow-hidden group transition-all flex flex-col justify-between">
           <div class="absolute top-0 right-0 w-48 h-48 bg-gradient-to-br ${p.bg_gradient} rounded-full blur-3xl opacity-40 group-hover:opacity-75 transition-opacity pointer-events-none"></div>
-          
+
           <div>
-            <div class="flex items-center justify-between gap-2 mb-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
               <span class="badge-tag badge-${p.id}">${p.part}</span>
-              <span class="text-[11px] font-semibold text-slate-300 bg-slate-800/90 px-3 py-1 rounded-full border border-slate-700">${p.badge}</span>
+              <span class="text-xs font-semibold text-slate-300 bg-slate-800/90 px-3 py-1 rounded-full border border-slate-700 whitespace-nowrap">${p.badge}</span>
             </div>
-            
+
             <div class="flex items-center gap-3.5 mb-3">
               <div class="w-11 h-11 rounded-2xl ${col.iconBg} flex items-center justify-center group-hover:scale-105 transition-all flex-shrink-0">
                 <i data-lucide="${p.icon || 'sparkles'}" class="w-5 h-5"></i>
               </div>
-              <div>
-                <h3 class="text-xl sm:text-2xl font-black text-white group-hover:text-white transition-colors">${p.title}</h3>
+              <div class="min-w-0">
+                <h3 class="text-xl sm:text-2xl font-black text-white leading-snug">${p.title}</h3>
                 <p class="text-xs sm:text-sm font-medium ${col.text}">${p.subtitle}</p>
               </div>
             </div>
-            
-            <p class="text-slate-300 text-xs sm:text-sm leading-relaxed mb-6 mt-3">${p.desc}</p>
+
+            <p class="text-slate-300 text-sm leading-relaxed mb-6 mt-3">${p.desc}</p>
           </div>
 
-          <div class="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
-            <button onclick="App.filterByCategory('${p.id}')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl ${col.btn} active:scale-95 hover:text-white text-xs font-bold border transition-all touch-target">
-              <i data-lucide="eye" class="w-4 h-4"></i> 查看展區作品
+          <div class="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2.5">
+            <button type="button" onclick="App.filterByCategory('${p.id}')" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl ${col.btn} active:scale-95 hover:text-white text-xs sm:text-sm font-bold border transition-all touch-target">
+              <i data-lucide="eye" class="w-4 h-4 flex-shrink-0"></i> 查看展區作品
             </button>
             ${p.breakout_url ? `
-              <a href="${p.breakout_url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-cyan-300 transition-colors py-2">
+              <a href="${p.breakout_url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs sm:text-sm text-slate-300 hover:text-cyan-300 transition-colors px-3 py-2 rounded-xl hover:bg-slate-800/70 touch-target">
                 <span>分組教室 Padlet</span>
-                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                <i data-lucide="external-link" class="w-3.5 h-3.5 flex-shrink-0"></i>
               </a>
             ` : ''}
           </div>
@@ -178,24 +201,28 @@ const App = {
       {
         title: "階段一：色彩心靈與專注奠基",
         tag: "美感啟蒙",
+        dot: "bg-pink-400",
         color: "border-pink-500/40 text-pink-300 bg-pink-500/10",
         steps: this.data.milestones.slice(0, 4)
       },
       {
         title: "階段二：工藝實構與幾何光影",
         tag: "立體造物",
+        dot: "bg-amber-400",
         color: "border-amber-500/40 text-amber-300 bg-amber-500/10",
         steps: this.data.milestones.slice(4, 8)
       },
       {
         title: "階段三：拓印創作與風格共融",
         tag: "版畫拓印",
+        dot: "bg-indigo-400",
         color: "border-indigo-500/40 text-indigo-300 bg-indigo-500/10",
         steps: this.data.milestones.slice(8, 11)
       },
       {
         title: "階段四：數位策展與畢業展演",
         tag: "成果展現",
+        dot: "bg-emerald-400",
         color: "border-emerald-500/40 text-emerald-300 bg-emerald-500/10",
         steps: this.data.milestones.slice(11, 18)
       }
@@ -204,23 +231,23 @@ const App = {
     container.innerHTML = phases.map(phase => `
       <div class="glass-card p-5 sm:p-6 rounded-3xl border border-slate-800 flex flex-col justify-between">
         <div>
-          <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-800">
-            <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full ${phase.color.split(' ')[2]}"></span>
-              ${phase.title}
+          <div class="flex items-start justify-between gap-2.5 mb-4 pb-3 border-b border-slate-800">
+            <h3 class="text-base sm:text-lg font-bold text-white flex items-start gap-2 min-w-0 leading-snug">
+              <span class="w-2.5 h-2.5 rounded-full ${phase.dot} flex-shrink-0 mt-1.5"></span>
+              <span>${phase.title}</span>
             </h3>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${phase.color}">${phase.tag}</span>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${phase.color} whitespace-nowrap flex-shrink-0">${phase.tag}</span>
           </div>
 
-          <div class="space-y-3">
+          <div class="space-y-2.5">
             ${phase.steps.map(m => `
-              <div class="flex items-start gap-3 p-2.5 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800/80 transition-all">
-                <span class="w-6 h-6 rounded-lg ${m.status === 'completed' ? 'bg-indigo-600/30 text-indigo-300 border border-indigo-500/30' : 'bg-slate-800 text-slate-400'} flex items-center justify-center font-mono font-bold text-xs flex-shrink-0">
+              <div class="flex items-start gap-3 p-3 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800/80 transition-all">
+                <span class="w-6 h-6 rounded-lg ${m.status === 'completed' ? 'bg-indigo-600/30 text-indigo-300 border border-indigo-500/30' : 'bg-slate-800 text-slate-400'} flex items-center justify-center font-mono font-bold text-xs flex-shrink-0 mt-0.5">
                   ${m.step}
                 </span>
                 <div class="min-w-0 flex-grow">
-                  <h4 class="text-xs sm:text-sm font-bold text-slate-100 mb-0.5 truncate">${m.title}</h4>
-                  <p class="text-[11px] text-slate-400 leading-relaxed">${m.desc}</p>
+                  <h4 class="text-sm font-bold text-slate-100 mb-0.5 leading-snug">${m.title}</h4>
+                  <p class="text-xs text-slate-300/90 leading-relaxed">${m.desc}</p>
                 </div>
               </div>
             `).join('')}
@@ -240,19 +267,19 @@ const App = {
       <div class="glass-card rounded-2xl overflow-hidden group hover:border-cyan-500/40 transition-all flex flex-col justify-between">
         <div class="p-4 sm:p-5">
           <div class="flex items-center justify-between gap-2 mb-3">
-            <span class="badge-tag bg-red-500/15 text-red-300 border border-red-500/30 text-[10px]">
-              <i data-lucide="video" class="w-3 h-3"></i>
+            <span class="badge-tag bg-red-500/15 text-red-300 border border-red-500/30 text-[11px]">
+              <i data-lucide="video" class="w-3 h-3 flex-shrink-0"></i>
               卓越領航紀錄片
             </span>
-            <span class="text-[10px] text-slate-500 font-mono">1080P</span>
+            <span class="text-[11px] text-slate-400 font-mono flex-shrink-0">1080P</span>
           </div>
-          <h4 class="text-sm sm:text-base font-bold text-white line-clamp-2 group-hover:text-cyan-300 transition-colors mb-2">${ep.title}</h4>
-          ${ep.body ? `<div class="text-[11px] sm:text-xs text-slate-300 line-clamp-2 leading-relaxed mb-3">${ep.body}</div>` : ''}
+          <h4 class="text-sm sm:text-base font-bold text-white line-clamp-2 group-hover:text-cyan-300 transition-colors mb-2 leading-snug">${ep.title}</h4>
+          ${ep.body ? `<div class="text-xs sm:text-sm text-slate-300 line-clamp-2 leading-relaxed mb-3">${ep.body}</div>` : ''}
         </div>
-        
+
         <div class="p-4 sm:p-5 pt-0">
-          <button onclick="App.openVideoModal('${ep.video_url || ep.url}', '${encodeURIComponent(ep.title)}')" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 active:scale-95 text-white text-xs font-bold shadow-lg shadow-indigo-950 flex items-center justify-center gap-2 transition-all touch-target">
-            <i data-lucide="play" class="w-4 h-4 fill-current"></i> 播放精華影片
+          <button type="button" onclick="App.openVideoModal('${ep.video_url || ep.url}', '${encodeURIComponent(ep.title)}')" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-lg shadow-indigo-950 flex items-center justify-center gap-2 transition-all touch-target">
+            <i data-lucide="play" class="w-4 h-4 fill-current flex-shrink-0"></i> 播放精華影片
           </button>
         </div>
       </div>
@@ -275,23 +302,23 @@ const App = {
         <div class="glass-card rounded-2xl overflow-hidden group hover:border-purple-500/40 transition-all flex flex-col justify-between">
           <div>
             ${thumbUrl ? `
-              <div class="relative h-32 sm:h-36 overflow-hidden bg-slate-900">
+              <button type="button" onclick="App.openVideoModal('${tut.url || tut.video_url}', '${encodeURIComponent(tut.title)}')" aria-label="播放：${tut.title}" class="block w-full relative aspect-video overflow-hidden bg-slate-900">
                 <img src="${thumbUrl}" alt="${tut.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy">
-                <div class="absolute inset-0 bg-black/40 flex items-center justify-center group-hover:bg-black/20 transition-all">
-                  <span class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-red-600/90 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
-                    <i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
+                <div class="absolute inset-0 bg-black/35 flex items-center justify-center group-hover:bg-black/20 transition-all">
+                  <span class="w-11 h-11 rounded-full bg-red-600/95 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                    <i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i>
                   </span>
                 </div>
-              </div>
+              </button>
             ` : ''}
-            <div class="p-3.5 sm:p-4">
-              <h4 class="text-xs sm:text-sm font-bold text-white line-clamp-2 group-hover:text-purple-300 transition-colors mb-2">${tut.title}</h4>
+            <div class="p-4">
+              <h4 class="text-sm font-bold text-white line-clamp-2 group-hover:text-purple-300 transition-colors leading-snug">${tut.title}</h4>
             </div>
           </div>
-          
-          <div class="p-3.5 sm:p-4 pt-0">
-            <button onclick="App.openVideoModal('${tut.url || tut.video_url}', '${encodeURIComponent(tut.title)}')" class="w-full py-2 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs font-semibold border border-slate-700 flex items-center justify-center gap-1.5 transition-all touch-target">
-              <i data-lucide="youtube" class="w-3.5 h-3.5 text-red-500"></i> 開啟教學示範
+
+          <div class="p-4 pt-0">
+            <button type="button" onclick="App.openVideoModal('${tut.url || tut.video_url}', '${encodeURIComponent(tut.title)}')" class="w-full py-2.5 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs sm:text-sm font-semibold border border-slate-700 flex items-center justify-center gap-1.5 transition-all touch-target">
+              <i data-lucide="youtube" class="w-4 h-4 text-red-500 flex-shrink-0"></i> 開啟教學示範
             </button>
           </div>
         </div>
@@ -311,22 +338,22 @@ const App = {
 
       if (isFeatured) {
         return `
-          <div class="md:col-span-2 glass-card p-5 sm:p-7 rounded-3xl border-2 border-emerald-500/50 bg-gradient-to-br from-slate-900/95 via-indigo-950/40 to-emerald-950/30 flex flex-col lg:flex-row items-center gap-6 shadow-2xl">
-            <img src="${doc.cover_url}" alt="${doc.title}" class="w-full lg:w-72 h-44 object-cover rounded-2xl border border-slate-700 shadow-lg cursor-pointer hover:scale-[1.02] transition-transform" onclick="App.openPdfModal('${targetHref}', '${encodeURIComponent(doc.title)}')">
+          <div class="md:col-span-2 glass-card p-5 sm:p-7 rounded-3xl border-2 border-emerald-500/50 bg-gradient-to-br from-slate-900/95 via-indigo-950/40 to-emerald-950/30 flex flex-col lg:flex-row items-stretch lg:items-center gap-5 sm:gap-6 shadow-2xl">
+            <img src="${doc.cover_url}" alt="${doc.title}" class="w-full lg:w-80 aspect-[16/10] object-cover rounded-2xl border border-slate-700 shadow-lg cursor-pointer hover:scale-[1.02] transition-transform flex-shrink-0" onclick="App.openPdfModal('${targetHref}', '${encodeURIComponent(doc.title)}')">
             <div class="flex-1 min-w-0 text-left">
-              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold mb-2.5">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold mb-2.5 leading-snug">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 flex-shrink-0"></i>
                 <span>最新上傳・2026 畢業成果展完整簡報原檔 (25頁 PDF)</span>
               </div>
-              <h3 class="text-lg sm:text-2xl font-black text-white mb-2">${doc.title}</h3>
-              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">${doc.body || '教育部跨領域美感教育卓越領航計畫・苗栗永貞國小六年甲班成果展完整簡報'}</p>
-              <div class="flex flex-wrap items-center gap-3">
-                <button type="button" onclick="App.openPdfModal('${targetHref}', '${encodeURIComponent(doc.title)}')" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-lg flex items-center gap-2 transition-all touch-target">
-                  <i data-lucide="eye" class="w-4 h-4"></i>
+              <h3 class="text-lg sm:text-2xl font-black text-white mb-2 leading-snug break-words">${doc.title}</h3>
+              <p class="text-sm text-slate-300 leading-relaxed mb-4">${doc.body || '教育部跨領域美感教育卓越領航計畫・苗栗永貞國小六年甲班成果展完整簡報'}</p>
+              <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3">
+                <button type="button" onclick="App.openPdfModal('${targetHref}', '${encodeURIComponent(doc.title)}')" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-95 text-white text-sm font-bold shadow-lg flex items-center justify-center gap-2 transition-all touch-target">
+                  <i data-lucide="eye" class="w-4 h-4 flex-shrink-0"></i>
                   <span>線上預覽完整簡報 PDF</span>
                 </button>
-                <a href="${targetHref}" target="_blank" download class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 text-xs sm:text-sm font-bold border border-slate-600 flex items-center gap-2 transition-all touch-target">
-                  <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
+                <a href="${targetHref}" target="_blank" rel="noopener noreferrer" download class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 text-sm font-bold border border-slate-600 flex items-center justify-center gap-2 transition-all touch-target">
+                  <i data-lucide="download" class="w-4 h-4 text-emerald-400 flex-shrink-0"></i>
                   <span>下載 PDF 原檔</span>
                 </a>
               </div>
@@ -336,30 +363,30 @@ const App = {
       }
 
       return `
-        <div class="glass-card p-4 sm:p-5 rounded-2xl border border-indigo-500/30 flex items-center justify-between gap-4 hover:border-indigo-400 transition-all flex-wrap sm:flex-nowrap">
-          <div class="flex items-center gap-3.5 min-w-0 flex-1">
+        <div class="glass-card p-4 sm:p-5 rounded-2xl border border-indigo-500/30 hover:border-indigo-400 transition-all flex flex-col justify-between gap-4">
+          <div class="flex items-start gap-3.5 min-w-0">
             ${doc.cover_url ? `
-              <img src="${doc.cover_url}" alt="${doc.title}" class="w-12 h-16 object-cover rounded-lg border border-indigo-500/40 flex-shrink-0 cursor-pointer hover:scale-105 transition-transform" onclick="App.openPdfModal('${targetHref}', '${encodeURIComponent(doc.title)}')">
+              <img src="${doc.cover_url}" alt="${doc.title}" class="w-14 h-20 object-cover rounded-xl border border-indigo-500/40 flex-shrink-0 cursor-pointer hover:scale-105 transition-transform" onclick="App.openPdfModal('${targetHref}', '${encodeURIComponent(doc.title)}')">
             ` : `
-              <div class="w-10 h-10 rounded-xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center flex-shrink-0">
+              <div class="w-11 h-11 rounded-xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center flex-shrink-0 border border-indigo-500/25">
                 <i data-lucide="file-text" class="w-5 h-5"></i>
               </div>
             `}
-            <div class="min-w-0">
-              <h4 class="text-sm font-bold text-white truncate">${doc.title}</h4>
-              <p class="text-xs text-slate-400 line-clamp-2">${doc.body || '跨領域美感課程完整教學手冊與成果簡報檔案'}</p>
+            <div class="min-w-0 flex-1">
+              <h4 class="text-sm sm:text-base font-bold text-white line-clamp-2 leading-snug mb-1 break-words">${doc.title}</h4>
+              <p class="text-xs sm:text-sm text-slate-400 line-clamp-2 leading-relaxed">${doc.body || '跨領域美感課程完整教學手冊與成果簡報檔案'}</p>
             </div>
           </div>
-          <div class="flex items-center gap-2 flex-shrink-0">
+          <div class="grid ${isPdf ? 'grid-cols-2' : 'grid-cols-1'} gap-2 pt-3 border-t border-slate-800/80">
             ${isPdf ? `
-              <button type="button" onclick="App.openPdfModal('${targetHref}', '${encodeURIComponent(doc.title)}')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-indigo-300 text-xs font-bold border border-indigo-500/40 transition-all flex items-center gap-1.5 touch-target">
-                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
-                <span>預覽</span>
+              <button type="button" onclick="App.openPdfModal('${targetHref}', '${encodeURIComponent(doc.title)}')" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-indigo-300 text-xs sm:text-sm font-bold border border-indigo-500/40 transition-all flex items-center justify-center gap-1.5 touch-target">
+                <i data-lucide="eye" class="w-4 h-4 flex-shrink-0"></i>
+                <span>線上預覽</span>
               </button>
             ` : ''}
-            <a href="${targetHref}" target="_blank" download class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs font-bold transition-all flex items-center gap-1.5 flex-shrink-0 touch-target">
-              <i data-lucide="download" class="w-3.5 h-3.5"></i>
-              <span>下載 PDF</span>
+            <a href="${targetHref}" target="_blank" rel="noopener noreferrer" ${isPdf ? 'download' : ''} class="w-full px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 touch-target">
+              <i data-lucide="${isPdf ? 'download' : 'external-link'}" class="w-4 h-4 flex-shrink-0"></i>
+              <span>${isPdf ? '下載 PDF' : '開啟資源'}</span>
             </a>
           </div>
         </div>
@@ -430,27 +457,47 @@ const App = {
   },
 
   initGallery() {
-    const btnArtworks = document.getElementById('btnTabArtworks');
-    if (btnArtworks) {
+    const artworksBadge = document.getElementById('artworksCountBadge');
+    if (artworksBadge) {
       const count = this.data.student_works?.length || this.data.site_info?.total_artworks || 304;
-      btnArtworks.innerHTML = `<i data-lucide="award" class="w-4 h-4"></i><span>🏆 學生原創藝術品 (${count} 件)</span>`;
+      artworksBadge.textContent = `(${count} 件)`;
     }
-    const btnProcess = document.getElementById('btnTabProcess');
-    if (btnProcess) {
+    const processBadge = document.getElementById('processCountBadge');
+    if (processBadge) {
       const count = this.data.process_photos?.length || this.data.site_info?.total_photos || 196;
-      btnProcess.innerHTML = `<i data-lucide="camera" class="w-4 h-4"></i><span>📸 課堂實作花絮剪影 (${count} 張)</span>`;
+      processBadge.textContent = `(${count} 張)`;
     }
 
     this.updateFilteredWorks();
     this.renderGallery();
 
     const searchInput = document.getElementById('gallerySearch');
+    const clearBtn = document.getElementById('gallerySearchClear');
+
+    const syncClearBtn = () => {
+      if (!clearBtn || !searchInput) return;
+      clearBtn.classList.toggle('hidden', !searchInput.value);
+    };
+
     if (searchInput) {
       searchInput.addEventListener('input', (e) => {
         this.searchQuery = e.target.value.trim().toLowerCase();
         this.currentPage = 1;
+        syncClearBtn();
         this.updateFilteredWorks();
         this.renderGallery();
+      });
+    }
+
+    if (clearBtn && searchInput) {
+      clearBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        this.searchQuery = '';
+        this.currentPage = 1;
+        syncClearBtn();
+        this.updateFilteredWorks();
+        this.renderGallery();
+        searchInput.focus();
       });
     }
 
@@ -465,15 +512,41 @@ const App = {
         this.renderGallery();
       });
     });
+
+    // Update scroll fade indicator on horizontal filter bar
+    const filterBar = document.getElementById('galleryFilterBar');
+    const filterWrapper = document.getElementById('galleryFilterScrollWrapper');
+    if (filterBar && filterWrapper) {
+      const updateFade = () => {
+        const atEnd = filterBar.scrollLeft + filterBar.clientWidth >= filterBar.scrollWidth - 8;
+        filterWrapper.classList.toggle('scrolled-end', atEnd);
+      };
+      filterBar.addEventListener('scroll', updateFade, { passive: true });
+      window.addEventListener('resize', updateFade, { passive: true });
+      updateFade();
+    }
   },
 
   setGalleryTab(tab) {
     this.currentTab = tab;
     this.currentPage = 1;
-    
-    document.getElementById('btnTabArtworks')?.classList.toggle('active', tab === 'artworks');
-    document.getElementById('btnTabProcess')?.classList.toggle('active', tab === 'process');
-    
+
+    const btnArtworks = document.getElementById('btnTabArtworks');
+    const btnProcess = document.getElementById('btnTabProcess');
+    const filterSection = document.getElementById('galleryFilterSection');
+
+    if (btnArtworks) {
+      btnArtworks.classList.toggle('active', tab === 'artworks');
+      btnArtworks.setAttribute('aria-selected', String(tab === 'artworks'));
+    }
+    if (btnProcess) {
+      btnProcess.classList.toggle('active', tab === 'process');
+      btnProcess.setAttribute('aria-selected', String(tab === 'process'));
+    }
+    if (filterSection) {
+      filterSection.classList.toggle('hidden', tab === 'process');
+    }
+
     this.updateFilteredWorks();
     this.renderGallery();
   },
@@ -481,27 +554,41 @@ const App = {
   filterByCategory(category, subSearch = '') {
     this.currentCategory = category;
     this.currentTab = 'artworks';
-    document.getElementById('btnTabArtworks')?.classList.add('active');
-    document.getElementById('btnTabProcess')?.classList.remove('active');
 
+    const btnArtworks = document.getElementById('btnTabArtworks');
+    const btnProcess = document.getElementById('btnTabProcess');
+    const filterSection = document.getElementById('galleryFilterSection');
+    if (btnArtworks) {
+      btnArtworks.classList.add('active');
+      btnArtworks.setAttribute('aria-selected', 'true');
+    }
+    if (btnProcess) {
+      btnProcess.classList.remove('active');
+      btnProcess.setAttribute('aria-selected', 'false');
+    }
+    if (filterSection) {
+      filterSection.classList.remove('hidden');
+    }
+
+    const searchInput = document.getElementById('gallerySearch');
+    const clearBtn = document.getElementById('gallerySearchClear');
     if (subSearch) {
       this.searchQuery = subSearch.toLowerCase();
-      const searchInput = document.getElementById('gallerySearch');
       if (searchInput) searchInput.value = subSearch;
+      if (clearBtn) clearBtn.classList.remove('hidden');
+    } else if (searchInput && this.searchQuery) {
+      // Keep clear button synced
+      if (clearBtn) clearBtn.classList.remove('hidden');
     }
-    
+
     document.querySelectorAll('.gallery-filter-btn').forEach(btn => {
-      if (btn.dataset.category === category) {
-        btn.classList.add('active');
-      } else {
-        btn.classList.remove('active');
-      }
+      btn.classList.toggle('active', btn.dataset.category === category);
     });
 
     this.currentPage = 1;
     this.updateFilteredWorks();
 
-    // If searching a specific emotion tag in 'emotion' category yields 0 results, fall back to searching in 'all' categories
+    // If searching a specific emotion tag in 'emotion' category yields 0 results, fall back to 'all'
     if (category === 'emotion' && subSearch && this.filteredWorks.length === 0) {
       this.currentCategory = 'all';
       document.querySelectorAll('.gallery-filter-btn').forEach(btn => {
@@ -519,13 +606,13 @@ const App = {
   },
 
   updateFilteredWorks() {
-    const sourceList = this.currentTab === 'process' 
+    const sourceList = this.currentTab === 'process'
       ? (this.data.process_photos || [])
       : (this.data.student_works || []);
 
     this.filteredWorks = sourceList.filter(w => {
       const matchCat = this.currentTab === 'process' || this.currentCategory === 'all' || w.category === this.currentCategory;
-      
+
       let matchSearch = true;
       if (this.searchQuery) {
         const query = this.searchQuery;
@@ -549,7 +636,7 @@ const App = {
 
     if (countEl) {
       const label = this.currentTab === 'process' ? '課堂實作剪影' : '原創藝術作品';
-      countEl.innerText = `顯示 ${this.filteredWorks.length} 件${label}`;
+      countEl.innerText = `共 ${this.filteredWorks.length} 件${label}`;
     }
 
     if (this.filteredWorks.length === 0) {
@@ -564,7 +651,6 @@ const App = {
       return;
     }
 
-    const totalPages = Math.ceil(this.filteredWorks.length / this.pageSize);
     const startIdx = (this.currentPage - 1) * this.pageSize;
     const endIdx = startIdx + this.pageSize;
     const pageItems = this.filteredWorks.slice(startIdx, endIdx);
@@ -575,16 +661,16 @@ const App = {
       const media = this.getWorkMedia(item);
 
       return `
-        <div class="glass-card rounded-2xl overflow-hidden group hover:border-indigo-500/50 transition-all flex flex-col justify-between cursor-pointer" onclick="App.openLightbox(${globalIdx})">
+        <article class="glass-card rounded-2xl overflow-hidden group hover:border-indigo-500/50 transition-all flex flex-col justify-between cursor-pointer" onclick="App.openLightbox(${globalIdx})">
           <div class="gallery-img-container aspect-square bg-slate-900 relative overflow-hidden">
             ${media.type === 'image' ? `
               <img src="${media.src}" alt="${item.title}" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" onerror="this.onerror=null; if('${media.fallbackSrc}'){this.src='${media.fallbackSrc}'}else{this.style.display='none'; if(this.nextElementSibling)this.nextElementSibling.classList.remove('hidden');}">
               <div class="hidden w-full h-full flex flex-col items-center justify-center p-3 text-slate-400 bg-slate-800/80">
                 <i data-lucide="palette" class="w-8 h-8 mb-2 text-indigo-400"></i>
-                <span class="text-[11px] font-bold text-center text-slate-300">${item.title}</span>
+                <span class="text-xs font-bold text-center text-slate-300 line-clamp-2">${item.title}</span>
               </div>
               <div class="gallery-overlay absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity p-3 sm:p-4 flex flex-col justify-end pointer-events-none">
-                <span class="text-[11px] sm:text-xs font-semibold text-indigo-300 flex items-center gap-1 drop-shadow">
+                <span class="text-xs font-semibold text-indigo-300 flex items-center gap-1 drop-shadow">
                   <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> 點擊放大
                 </span>
               </div>
@@ -596,82 +682,108 @@ const App = {
                 </span>
               </div>
             ` : media.type === 'link' ? `
-              <div class="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-slate-900 to-indigo-950/40">
+              <div class="w-full h-full flex flex-col items-center justify-center p-3.5 text-center bg-gradient-to-br from-slate-900 to-indigo-950/40">
                 <div class="w-11 h-11 rounded-2xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
                   <i data-lucide="${media.icon || 'external-link'}" class="w-5 h-5"></i>
                 </div>
-                <span class="text-[11px] font-bold text-indigo-200 line-clamp-2 px-2 mb-1">${item.title}</span>
-                <span class="text-[10px] text-slate-400 font-medium">${media.label}</span>
+                <span class="text-xs font-bold text-indigo-200 line-clamp-2 px-1.5 mb-1 leading-snug" style="text-wrap: balance;">${item.title}</span>
+                <span class="text-[11px] text-slate-400 font-medium">${media.label}</span>
               </div>
             ` : `
-              <div class="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-slate-900 to-purple-950/40">
+              <div class="w-full h-full flex flex-col items-center justify-center p-3.5 text-center bg-gradient-to-br from-slate-900 to-purple-950/40">
                 <div class="w-11 h-11 rounded-2xl bg-purple-600/20 text-purple-400 border border-purple-500/30 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
                   <i data-lucide="sparkles" class="w-5 h-5"></i>
                 </div>
-                <span class="text-[11px] font-bold text-purple-200 line-clamp-2 px-2 mb-1">${item.title}</span>
-                <span class="text-[10px] text-slate-400 font-medium">主題展區導覽解說</span>
+                <span class="text-xs font-bold text-purple-200 line-clamp-2 px-1.5 mb-1 leading-snug" style="text-wrap: balance;">${item.title}</span>
+                <span class="text-[11px] text-slate-400 font-medium">主題展區導覽解說</span>
               </div>
             `}
           </div>
-          
-          <div class="p-3 sm:p-4">
-            <div class="flex items-center justify-between gap-1.5 mb-1.5">
-              <span class="badge-tag badge-${item.category || 'general'} text-[9px] sm:text-[10px] py-0.5 px-1.5 sm:px-2">
-                ${item.category_label || '作品'}
-              </span>
-              ${authorLabel ? `
-                <span class="text-[10px] sm:text-[11px] font-mono font-bold text-indigo-300 bg-indigo-950/80 px-1.5 py-0.5 rounded border border-indigo-500/30 truncate max-w-[120px]">
-                  ${authorLabel}
+
+          <div class="p-3 sm:p-3.5 flex-1 flex flex-col justify-between">
+            <div>
+              <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                <span class="badge-tag badge-${item.category || 'general'} text-[10px] sm:text-[11px] py-0.5 px-2">
+                  ${item.category_label || '作品'}
                 </span>
-              ` : ''}
+                ${authorLabel ? `
+                  <span class="text-[11px] font-mono font-bold text-indigo-300 bg-indigo-950/80 px-1.5 py-0.5 rounded border border-indigo-500/30 truncate max-w-full">
+                    ${authorLabel}
+                  </span>
+                ` : ''}
+              </div>
+              <h4 class="text-xs sm:text-sm font-bold text-white line-clamp-1 group-hover:text-indigo-300 transition-colors">${item.title}</h4>
+              ${item.body ? `<p class="text-[11px] sm:text-xs text-slate-400 line-clamp-2 mt-1 leading-relaxed">${item.body.replace(/<[^>]*>?/gm, '')}</p>` : ''}
             </div>
-            <h4 class="text-xs sm:text-sm font-bold text-white line-clamp-1 group-hover:text-indigo-300 transition-colors">${item.title}</h4>
-            ${item.body ? `<p class="text-[11px] sm:text-xs text-slate-400 line-clamp-2 mt-1 leading-relaxed">${item.body.replace(/<[^>]*>?/gm, '')}</p>` : ''}
           </div>
-        </div>
+        </article>
       `;
     }).join('');
 
-    // Render Responsive Pagination
-    if (paginationEl && totalPages > 1) {
-      const isMobile = window.innerWidth < 640;
-      const maxButtons = isMobile ? 3 : 7;
-      let startPage = Math.max(1, this.currentPage - Math.floor(maxButtons / 2));
-      let endPage = Math.min(totalPages, startPage + maxButtons - 1);
-      if (endPage - startPage < maxButtons - 1) {
-        startPage = Math.max(1, endPage - maxButtons + 1);
-      }
+    this.renderPagination();
+    if (window.lucide) lucide.createIcons();
+  },
 
-      let pageBtns = `
-        <button onclick="App.changePage(${this.currentPage - 1})" ${this.currentPage === 1 ? 'disabled' : ''} class="px-3 py-2 rounded-xl border border-slate-700 text-xs font-medium text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 active:scale-95 touch-target">
-          ‹ 上一頁
-        </button>
-      `;
+  renderPagination() {
+    const paginationEl = document.getElementById('galleryPagination');
+    if (!paginationEl) return;
 
-      for (let p = startPage; p <= endPage; p++) {
-        pageBtns += `
-          <button onclick="App.changePage(${p})" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border text-xs sm:text-sm font-bold transition-all ${p === this.currentPage ? 'bg-indigo-600 border-indigo-500 text-white shadow-md' : 'border-slate-700 text-slate-400 hover:bg-slate-800 hover:text-white'} active:scale-95">
-            ${p}
-          </button>
-        `;
-      }
+    const totalPages = Math.ceil(this.filteredWorks.length / this.pageSize);
+    if (totalPages <= 1) {
+      paginationEl.innerHTML = '';
+      return;
+    }
 
+    const isMobile = window.innerWidth < 640;
+    const maxButtons = isMobile ? 3 : 7;
+    let startPage = Math.max(1, this.currentPage - Math.floor(maxButtons / 2));
+    let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+    if (endPage - startPage < maxButtons - 1) {
+      startPage = Math.max(1, endPage - maxButtons + 1);
+    }
+
+    let pageBtns = `
+      <button type="button" onclick="App.changePage(${this.currentPage - 1})" ${this.currentPage === 1 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border border-slate-700 text-xs sm:text-sm font-semibold text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 active:scale-95 touch-target">
+        ‹ 上一頁
+      </button>
+    `;
+
+    if (startPage > 1) {
       pageBtns += `
-        <button onclick="App.changePage(${this.currentPage + 1})" ${this.currentPage === totalPages ? 'disabled' : ''} class="px-3 py-2 rounded-xl border border-slate-700 text-xs font-medium text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 active:scale-95 touch-target">
-          下一頁 ›
+        <button type="button" onclick="App.changePage(1)" class="min-w-[44px] h-11 sm:min-w-[40px] sm:h-10 rounded-xl border border-slate-700 text-xs sm:text-sm font-bold text-slate-300 hover:bg-slate-800 hover:text-white active:scale-95">1</button>
+        ${startPage > 2 ? '<span class="px-1 text-slate-500 select-none">…</span>' : ''}
+      `;
+    }
+
+    for (let p = startPage; p <= endPage; p++) {
+      pageBtns += `
+        <button type="button" onclick="App.changePage(${p})" aria-current="${p === this.currentPage ? 'page' : 'false'}" class="min-w-[44px] h-11 sm:min-w-[40px] sm:h-10 rounded-xl border text-xs sm:text-sm font-bold transition-all ${p === this.currentPage ? 'bg-indigo-600 border-indigo-500 text-white shadow-md' : 'border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white'} active:scale-95">
+          ${p}
         </button>
       `;
+    }
 
-      paginationEl.innerHTML = `
+    if (endPage < totalPages) {
+      pageBtns += `
+        ${endPage < totalPages - 1 ? '<span class="px-1 text-slate-500 select-none">…</span>' : ''}
+        <button type="button" onclick="App.changePage(${totalPages})" class="min-w-[44px] h-11 sm:min-w-[40px] sm:h-10 rounded-xl border border-slate-700 text-xs sm:text-sm font-bold text-slate-300 hover:bg-slate-800 hover:text-white active:scale-95">${totalPages}</button>
+      `;
+    }
+
+    pageBtns += `
+      <button type="button" onclick="App.changePage(${this.currentPage + 1})" ${this.currentPage === totalPages ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border border-slate-700 text-xs sm:text-sm font-semibold text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 active:scale-95 touch-target">
+        下一頁 ›
+      </button>
+    `;
+
+    paginationEl.innerHTML = `
+      <div class="flex flex-col items-center gap-2.5 w-full">
         <div class="flex items-center justify-center gap-1.5 flex-wrap">
           ${pageBtns}
         </div>
-      `;
-    } else if (paginationEl) {
-      paginationEl.innerHTML = '';
-    }
-
-    if (window.lucide) lucide.createIcons();
+        <div class="text-xs text-slate-400 font-mono">第 ${this.currentPage} / ${totalPages} 頁</div>
+      </div>
+    `;
   },
 
   changePage(newPage) {
@@ -679,8 +791,8 @@ const App = {
     if (newPage >= 1 && newPage <= totalPages) {
       this.currentPage = newPage;
       this.renderGallery();
-      const grid = document.getElementById('galleryGrid');
-      if (grid) grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const section = document.getElementById('gallerySection');
+      if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   },
 
@@ -694,23 +806,38 @@ const App = {
       if (e.key === 'ArrowRight') this.nextLightbox();
     });
 
+    const modal = document.getElementById('lightboxModal');
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) this.closeLightbox();
+      });
+    }
+
     const modalBox = document.getElementById('lightboxContentBox');
     if (modalBox) {
       modalBox.addEventListener('touchstart', (e) => {
-        this.touchStartX = e.changedTouches[0].screenX;
+        if (e.changedTouches && e.changedTouches.length > 0) {
+          this.touchStartX = e.changedTouches[0].screenX;
+          this.touchStartY = e.changedTouches[0].screenY;
+        }
       }, { passive: true });
 
       modalBox.addEventListener('touchend', (e) => {
-        this.touchEndX = e.changedTouches[0].screenX;
-        this.handleSwipeGesture();
+        if (e.changedTouches && e.changedTouches.length > 0) {
+          this.touchEndX = e.changedTouches[0].screenX;
+          this.touchEndY = e.changedTouches[0].screenY;
+          this.handleSwipeGesture();
+        }
       }, { passive: true });
     }
   },
 
   handleSwipeGesture() {
-    const swipeDistance = this.touchEndX - this.touchStartX;
-    if (Math.abs(swipeDistance) > 50) {
-      if (swipeDistance > 0) {
+    const dx = this.touchEndX - this.touchStartX;
+    const dy = this.touchEndY - this.touchStartY;
+    // Trigger horizontal swipe only when clearly horizontal (prevents accidental swipe while scrolling descriptions)
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx > 0) {
         this.prevLightbox();
       } else {
         this.nextLightbox();
@@ -763,30 +890,32 @@ const App = {
         };
       }
       if (rawLinkEl) {
+        rawLinkEl.classList.remove('hidden');
         rawLinkEl.href = media.src;
         rawLinkEl.target = '_blank';
-        rawLinkEl.innerHTML = '<i data-lucide="external-link" class="w-3.5 h-3.5"></i> 開啟原圖 / 下載';
+        rawLinkEl.innerHTML = '<i data-lucide="external-link" class="w-4 h-4"></i> 開啟原圖 / 下載';
       }
     } else if (media.type === 'youtube') {
       if (imgEl) imgEl.classList.add('hidden');
       if (placeholderEl) {
         placeholderEl.classList.remove('hidden');
         placeholderEl.innerHTML = `
-          <div class="w-16 h-16 rounded-full bg-red-600/90 text-white flex items-center justify-center mb-4 mx-auto shadow-lg cursor-pointer hover:scale-105 transition-transform" onclick="App.openVideoModal('${media.linkUrl}', '${encodeURIComponent(item.title)}')">
+          <button type="button" class="w-16 h-16 rounded-full bg-red-600/90 text-white flex items-center justify-center mb-4 mx-auto shadow-lg hover:scale-105 transition-transform" onclick="App.openVideoModal('${media.linkUrl}', '${encodeURIComponent(item.title)}')">
             <i data-lucide="play" class="w-8 h-8 fill-current ml-1"></i>
-          </div>
+          </button>
           <h4 class="text-base sm:text-lg font-bold text-white mb-2">${item.title}</h4>
-          <p class="text-xs text-slate-400 mb-4">點擊下方按鈕以內嵌視窗播放 YouTube 示範影片</p>
-          <button onclick="App.openVideoModal('${media.linkUrl}', '${encodeURIComponent(item.title)}')" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-all shadow-lg active:scale-95">
+          <p class="text-xs sm:text-sm text-slate-400 mb-4">點擊下方按鈕以內嵌視窗播放 YouTube 示範影片</p>
+          <button type="button" onclick="App.openVideoModal('${media.linkUrl}', '${encodeURIComponent(item.title)}')" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs sm:text-sm font-bold transition-all shadow-lg active:scale-95 touch-target">
             <i data-lucide="play" class="w-4 h-4 fill-current"></i> 播放 YouTube 影片
           </button>
         `;
         if (window.lucide) lucide.createIcons();
       }
       if (rawLinkEl) {
+        rawLinkEl.classList.remove('hidden');
         rawLinkEl.href = media.linkUrl;
         rawLinkEl.target = '_blank';
-        rawLinkEl.innerHTML = '<i data-lucide="youtube" class="w-3.5 h-3.5 text-red-400"></i> 前往 YouTube 觀看';
+        rawLinkEl.innerHTML = '<i data-lucide="youtube" class="w-4 h-4 text-red-400"></i> 前往 YouTube 觀看';
       }
     } else if (media.type === 'link') {
       if (imgEl) imgEl.classList.add('hidden');
@@ -799,18 +928,19 @@ const App = {
           <h4 class="text-base sm:text-lg font-bold text-white mb-1.5">${item.title}</h4>
           <span class="text-xs text-indigo-300 font-semibold mb-4 inline-block px-3 py-1 rounded-full bg-indigo-950/80 border border-indigo-500/30">${media.label}</span>
           <div>
-            <a href="${media.linkUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-lg active:scale-95">
+            <a href="${media.linkUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold transition-all shadow-lg active:scale-95 touch-target">
               <span>前往外部連結</span>
-              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+              <i data-lucide="external-link" class="w-4 h-4"></i>
             </a>
           </div>
         `;
         if (window.lucide) lucide.createIcons();
       }
       if (rawLinkEl) {
+        rawLinkEl.classList.remove('hidden');
         rawLinkEl.href = media.linkUrl;
         rawLinkEl.target = '_blank';
-        rawLinkEl.innerHTML = `<i data-lucide="external-link" class="w-3.5 h-3.5"></i> 開啟外部連結`;
+        rawLinkEl.innerHTML = '<i data-lucide="external-link" class="w-4 h-4"></i> 開啟外部連結';
       }
     } else {
       if (imgEl) imgEl.classList.add('hidden');
@@ -822,26 +952,26 @@ const App = {
           </div>
           <h4 class="text-base sm:text-lg font-bold text-white mb-2">${item.title}</h4>
           <span class="text-xs text-purple-300 font-semibold mb-2 inline-block px-3 py-1 rounded-full bg-purple-950/80 border border-purple-500/30">主題展區導覽解說</span>
-          <p class="text-xs text-slate-400 max-w-sm mx-auto">右側欄位提供六年甲班策展小組的完整創作構想與教學實踐心路歷程。</p>
+          <p class="text-xs sm:text-sm text-slate-400 max-w-sm mx-auto">下方或右側欄位提供六年甲班策展小組的完整創作構想與教學實踐心路歷程。</p>
         `;
         if (window.lucide) lucide.createIcons();
       }
       if (rawLinkEl) {
+        rawLinkEl.classList.add('hidden');
         rawLinkEl.href = '#';
-        rawLinkEl.innerHTML = '';
       }
     }
 
     if (titleEl) titleEl.innerText = item.title;
     if (tagEl) {
-      tagEl.className = `badge-tag badge-${item.category || 'general'}`;
+      tagEl.className = `badge-tag badge-${item.category || 'general'} text-xs`;
       tagEl.innerText = item.category_label || '跨領域美感作品';
     }
     if (studentEl) {
       studentEl.innerText = item.student_no ? `座號: #${item.student_no} ${item.student_name || ''}`.trim() : '';
     }
     if (descEl) {
-      descEl.innerHTML = item.body ? `<p class="leading-relaxed whitespace-pre-wrap">${item.body}</p>` : '<p class="text-slate-500 italic">此作品為六年甲班跨領域幾何創作成果。</p>';
+      descEl.innerHTML = item.body ? `<p class="leading-relaxed whitespace-pre-wrap">${item.body}</p>` : '<p class="text-slate-400 italic">此作品為六年甲班跨領域幾何創作成果。</p>';
     }
     const countStr = `${index + 1} / ${this.filteredWorks.length}`;
     if (countEl) countEl.innerText = countStr;
@@ -889,18 +1019,29 @@ const App = {
   },
 
   openWorkInLightbox(id) {
-    const allWorks = (this.data && this.data.student_works) ? this.data.student_works : (window.YONGZHEN_RAW_DATA?.student_works || []);
+    const allWorks = (this.data && this.data.student_works)
+      ? this.data.student_works
+      : (window.YONGZHEN_RAW_DATA?.student_works || window.PADLET_ARCHIVE_DATA?.student_works || []);
     const item = allWorks.find(w => w.id === id);
     if (item) {
       this.openLightboxByWork(item);
     }
   },
 
-  // --- Video Modal ---
+  // --- Video & PDF Modal ---
   initVideoModal() {
     document.addEventListener('keydown', (e) => {
+      const modal = document.getElementById('videoModal');
+      if (!modal || modal.classList.contains('hidden')) return;
       if (e.key === 'Escape') this.closeVideoModal();
     });
+
+    const modal = document.getElementById('videoModal');
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) this.closeVideoModal();
+      });
+    }
   },
 
   openVideoModal(url, encodedTitle) {
@@ -912,7 +1053,7 @@ const App = {
     const title = decodeURIComponent(encodedTitle || '教學影音紀錄');
     if (titleEl) titleEl.innerText = title;
 
-    let ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
+    const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
     if (ytMatch) {
       const ytId = ytMatch[1];
       container.innerHTML = `
@@ -955,14 +1096,20 @@ const App = {
 
     container.innerHTML = `
       <div class="flex flex-col gap-3">
-        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-xs text-slate-300">
-          <span>📱 若行動裝置無法直接捲動多頁 PDF，可點右側於新分頁開啟或下載：</span>
-          <div class="flex items-center gap-2">
-            <a href="${url}" target="_blank" rel="noopener noreferrer" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold">↗ 新分頁開啟</a>
-            <a href="${url}" download class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">💾 下載原檔</a>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-xs sm:text-sm text-slate-300">
+          <span class="leading-relaxed">📱 手機或平板如無法滑動多頁 PDF，請點按鈕於新分頁全螢幕閱讀或下載：</span>
+          <div class="grid grid-cols-2 sm:flex items-center gap-2 flex-shrink-0">
+            <a href="${url}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 touch-target whitespace-nowrap">
+              <i data-lucide="external-link" class="w-4 h-4 flex-shrink-0"></i>
+              <span>新分頁開啟</span>
+            </a>
+            <a href="${url}" download class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 touch-target whitespace-nowrap">
+              <i data-lucide="download" class="w-4 h-4 flex-shrink-0"></i>
+              <span>下載原檔</span>
+            </a>
           </div>
         </div>
-        <iframe src="${url}#toolbar=1" class="w-full h-[70vh] rounded-xl border border-slate-700 bg-white"></iframe>
+        <iframe src="${url}#toolbar=1" title="${title}" class="w-full h-[54vh] sm:h-[66vh] min-h-[260px] rounded-xl border border-slate-700 bg-white"></iframe>
       </div>
     `;
 
@@ -975,39 +1122,53 @@ const App = {
   initNavigation() {
     const mobileBtn = document.getElementById('mobileMenuBtn');
     const mobileNav = document.getElementById('mobileNav');
-    if (mobileBtn && mobileNav) {
-      mobileBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        mobileNav.classList.toggle('hidden');
-        const icon = mobileBtn.querySelector('i');
-        if (icon) {
-          icon.setAttribute('data-lucide', mobileNav.classList.contains('hidden') ? 'menu' : 'x');
-          if (window.lucide) lucide.createIcons();
-        }
-      });
+    if (!mobileBtn || !mobileNav) return;
 
-      mobileNav.querySelectorAll('a').forEach(link => {
-        link.addEventListener('click', () => {
-          mobileNav.classList.add('hidden');
-          const icon = mobileBtn.querySelector('i');
-          if (icon) {
-            icon.setAttribute('data-lucide', 'menu');
-            if (window.lucide) lucide.createIcons();
-          }
-        });
-      });
+    const openIcon = mobileBtn.querySelector('.menu-icon-open');
+    const closeIcon = mobileBtn.querySelector('.menu-icon-close');
 
-      document.addEventListener('click', (e) => {
-        if (!mobileNav.classList.contains('hidden') && !mobileNav.contains(e.target) && !mobileBtn.contains(e.target)) {
-          mobileNav.classList.add('hidden');
-          const icon = mobileBtn.querySelector('i');
-          if (icon) {
-            icon.setAttribute('data-lucide', 'menu');
-            if (window.lucide) lucide.createIcons();
-          }
-        }
-      });
-    }
+    const setMenuOpen = (isOpen) => {
+      mobileNav.classList.toggle('hidden', !isOpen);
+      mobileBtn.setAttribute('aria-expanded', String(isOpen));
+      mobileBtn.setAttribute('aria-label', isOpen ? '關閉導覽選單' : '開啟導覽選單');
+      if (openIcon) {
+        openIcon.classList.toggle('hidden', isOpen);
+        openIcon.classList.toggle('flex', !isOpen);
+      }
+      if (closeIcon) {
+        closeIcon.classList.toggle('hidden', !isOpen);
+        closeIcon.classList.toggle('flex', isOpen);
+      }
+    };
+
+    mobileBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = mobileNav.classList.contains('hidden');
+      setMenuOpen(willOpen);
+    });
+
+    mobileNav.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', () => setMenuOpen(false));
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!mobileNav.classList.contains('hidden') && !mobileNav.contains(e.target) && !mobileBtn.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !mobileNav.classList.contains('hidden')) {
+        setMenuOpen(false);
+        mobileBtn.focus();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 1024 && !mobileNav.classList.contains('hidden')) {
+        setMenuOpen(false);
+      }
+    });
   }
 };
 

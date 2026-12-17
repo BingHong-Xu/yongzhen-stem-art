@@ -13,24 +13,42 @@ const AestheticLabs = {
     this.initStarsBackground();
   },
 
+  getResponsiveCanvasHeight() {
+    if (window.innerWidth < 640) return 240;
+    if (window.innerWidth < 1280) return 290;
+    return 310;
+  },
+
+  getElementInnerWidth(el, fallback = 300) {
+    if (!el) return fallback;
+    const cs = window.getComputedStyle(el);
+    const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    return Math.max(200, Math.floor(el.clientWidth - padX));
+  },
+
   // --- Background Starfield (Retina Crisp & Smooth Drift) ---
   initStarsBackground() {
     const canvas = document.getElementById('starsCanvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    let width, height;
+    let width = 0, height = 0;
     let stars = [];
 
-    function resize() {
+    function resize(force = false) {
+      const nextW = window.innerWidth;
+      const nextH = window.innerHeight;
+      // Ignore tiny mobile URL-bar height shifts unless width changed
+      if (!force && nextW === width && Math.abs(nextH - height) < 120) return;
+
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-      ctx.scale(dpr, dpr);
+      width = nextW;
+      height = nextH;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       stars = [];
-      const numStars = Math.floor((width * height) / 12000);
+      const numStars = Math.min(180, Math.floor((width * height) / 12000));
       for (let i = 0; i < numStars; i++) {
         stars.push({
           x: Math.random() * width,
@@ -46,10 +64,11 @@ const AestheticLabs = {
 
     function animate() {
       ctx.clearRect(0, 0, width, height);
+      const now = Date.now();
       for (let s of stars) {
         s.y -= s.speed;
         if (s.y < 0) s.y = height;
-        s.opacity += Math.sin(Date.now() * s.pulseSpeed) * 0.01;
+        s.opacity += Math.sin(now * s.pulseSpeed) * 0.01;
         s.opacity = Math.max(0.1, Math.min(0.9, s.opacity));
 
         ctx.fillStyle = s.color;
@@ -62,8 +81,8 @@ const AestheticLabs = {
       requestAnimationFrame(animate);
     }
 
-    window.addEventListener('resize', resize);
-    resize();
+    window.addEventListener('resize', () => resize(false));
+    resize(true);
     animate();
   },
 
@@ -155,15 +174,16 @@ const AestheticLabs = {
     };
 
     let rects = [];
-    let canvasW = 320, canvasH = 280;
+    let canvasW = 300, canvasH = 240;
+    let lastMeasuredW = 0;
     let clickTimeout = null;
 
     function generateMondrianRects() {
-      const parentW = canvas.parentElement.clientWidth || 320;
-      canvasW = Math.max(parentW, 280);
-      canvasH = window.innerWidth < 640 ? 260 : 320;
+      canvasW = AestheticLabs.getElementInnerWidth(canvas.parentElement, 300);
+      canvasH = AestheticLabs.getResponsiveCanvasHeight();
+      lastMeasuredW = canvasW;
 
-      const depth = parseInt(depthSlider?.value || 4);
+      const depth = parseInt(depthSlider?.value || 4, 10);
       if (depthVal) depthVal.textContent = depth;
 
       const themeKey = themeSelect?.value || 'classic';
@@ -199,7 +219,6 @@ const AestheticLabs = {
         } else {
           const h1 = Math.round(rh * ratio);
           split(x, y, rw, h1, currentDepth - 1);
-          // FIXED: was x + y, correctly split vertically at (x, y + h1)
           split(x, y + h1, rw, rh - h1, currentDepth - 1);
         }
       }
@@ -210,13 +229,13 @@ const AestheticLabs = {
 
     function renderMondrian() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = canvasW * dpr;
-      canvas.height = canvasH * dpr;
-      canvas.style.width = `${canvasW}px`;
+      canvas.width = Math.floor(canvasW * dpr);
+      canvas.height = Math.floor(canvasH * dpr);
+      canvas.style.width = '100%';
       canvas.style.height = `${canvasH}px`;
 
       ctx.save();
-      ctx.scale(dpr, dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const themeKey = themeSelect?.value || 'classic';
       const currentTheme = themes[themeKey] || themes.classic;
@@ -227,7 +246,6 @@ const AestheticLabs = {
 
       const strokeW = themeKey === 'cyber' ? 2 : (window.innerWidth < 640 ? 3 : 4);
 
-      // Render rectangles
       rects.forEach(r => {
         ctx.fillStyle = r.color;
         ctx.fillRect(r.x, r.y, r.w, r.h);
@@ -236,24 +254,21 @@ const AestheticLabs = {
         ctx.lineWidth = strokeW;
         ctx.strokeRect(r.x, r.y, r.w, r.h);
 
-        // Golden Ratio visual indicators
         if (showGolden && (r.isGolden || (r.w > 65 && r.h > 45))) {
           ctx.save();
           ctx.strokeStyle = 'rgba(234, 179, 8, 0.75)';
           ctx.lineWidth = 1.5;
           ctx.setLineDash([3, 3]);
 
-          // Draw golden division line inside rectangle
           const phiSplit = Math.round(r.w * 0.618);
           ctx.beginPath();
           ctx.moveTo(r.x + phiSplit, r.y);
           ctx.lineTo(r.x + phiSplit, r.y + r.h);
           ctx.stroke();
 
-          // Small phi label
-          ctx.font = 'bold 9px monospace';
-          ctx.fillStyle = 'rgba(234, 179, 8, 0.9)';
-          ctx.fillText('φ', r.x + 4, r.y + 11);
+          ctx.font = 'bold 10px monospace';
+          ctx.fillStyle = 'rgba(234, 179, 8, 0.95)';
+          ctx.fillText('φ', r.x + 4, r.y + 12);
           ctx.restore();
         }
       });
@@ -280,9 +295,9 @@ const AestheticLabs = {
         const pct = Math.round((area / totalArea) * 100);
         const name = currentTheme.colorMap?.[color] || color;
         return `
-          <button class="lab-color-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800/90 border border-slate-700 text-[10px] text-slate-300 hover:border-indigo-400" title="${name}: ${pct}%" onclick="AestheticLabs.recolorByPalette('${color}')">
+          <button type="button" class="lab-color-pill inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-800/90 border border-slate-700 text-[11px] text-slate-200 hover:border-indigo-400" title="${name}: ${pct}%" onclick="AestheticLabs.recolorByPalette('${color}')">
             <span class="w-2.5 h-2.5 rounded-full shadow-sm flex-shrink-0" style="background-color: ${color}"></span>
-            <span class="truncate max-w-[55px] font-medium">${name}</span>
+            <span class="font-medium">${name}</span>
             <span class="font-mono text-indigo-300 font-bold">${pct}%</span>
           </button>
         `;
@@ -293,12 +308,18 @@ const AestheticLabs = {
       }
     }
 
-    // Interactive Click: cycle color of clicked rectangle
-    function handleCanvasClick(e) {
+    function getCanvasCoords(e) {
       const rect = canvas.getBoundingClientRect();
-      const clickX = e.clientX - rect.left;
-      const clickY = e.clientY - rect.top;
+      const scaleX = rect.width ? (canvasW / rect.width) : 1;
+      const scaleY = rect.height ? (canvasH / rect.height) : 1;
+      return {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY
+      };
+    }
 
+    function handleCanvasClick(e) {
+      const { x: clickX, y: clickY } = getCanvasCoords(e);
       const target = rects.find(r => clickX >= r.x && clickX <= r.x + r.w && clickY >= r.y && clickY <= r.y + r.h);
       if (!target) return;
 
@@ -313,12 +334,8 @@ const AestheticLabs = {
       renderMondrian();
     }
 
-    // Double-click: subdivide the clicked block by golden ratio
     function handleCanvasDblClick(e) {
-      const rect = canvas.getBoundingClientRect();
-      const clickX = e.clientX - rect.left;
-      const clickY = e.clientY - rect.top;
-
+      const { x: clickX, y: clickY } = getCanvasCoords(e);
       const targetIdx = rects.findIndex(r => clickX >= r.x && clickX <= r.x + r.w && clickY >= r.y && clickY <= r.y + r.h);
       if (targetIdx === -1) return;
 
@@ -375,6 +392,27 @@ const AestheticLabs = {
       renderMondrian();
     }
 
+    // Expose live in-place recolor helper
+    this._recolorMondrian = (targetColor) => {
+      const themeKey = themeSelect?.value || 'classic';
+      const currentTheme = themes[themeKey] || themes.classic;
+      const uniqueColors = [...new Set(currentTheme.colors)];
+      const curIdx = uniqueColors.indexOf(targetColor);
+      const nextColor = uniqueColors[(curIdx + 1) % uniqueColors.length];
+      let changed = false;
+      rects.forEach(r => {
+        if (r.color === targetColor) {
+          r.color = nextColor;
+          changed = true;
+        }
+      });
+      if (changed) {
+        renderMondrian();
+      } else {
+        generateMondrianRects();
+      }
+    };
+
     // Touch & Click debouncing
     canvas.addEventListener('click', (e) => {
       if (clickTimeout) {
@@ -409,11 +447,9 @@ const AestheticLabs = {
         const themeKey = themeSelect?.value || 'classic';
         const currentTheme = themes[themeKey] || themes.classic;
 
-        // Background
         eCtx.fillStyle = currentTheme.bg;
         eCtx.fillRect(0, 0, outW, outH);
 
-        // Rectangles
         rects.forEach(r => {
           eCtx.fillStyle = r.color;
           eCtx.fillRect(r.x * scale, r.y * scale, r.w * scale, r.h * scale);
@@ -423,7 +459,6 @@ const AestheticLabs = {
           eCtx.strokeRect(r.x * scale, r.y * scale, r.w * scale, r.h * scale);
         });
 
-        // Watermark Banner at bottom
         eCtx.fillStyle = '#0f172a';
         eCtx.fillRect(0, canvasH * scale, outW, 50 * scale);
 
@@ -443,36 +478,31 @@ const AestheticLabs = {
     }
 
     let resizeTimer;
-    window.addEventListener('resize', () => {
+    const handleResize = () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        if (document.getElementById('mondrianCanvas')) generateMondrianRects();
+        const nextW = AestheticLabs.getElementInnerWidth(canvas.parentElement, 300);
+        const nextH = AestheticLabs.getResponsiveCanvasHeight();
+        if (Math.abs(nextW - lastMeasuredW) > 4 || nextH !== canvasH) {
+          generateMondrianRects();
+        }
       }, 150);
-    });
+    };
+
+    if (window.ResizeObserver && canvas.parentElement) {
+      const ro = new ResizeObserver(handleResize);
+      ro.observe(canvas.parentElement);
+    } else {
+      window.addEventListener('resize', handleResize);
+    }
 
     generateMondrianRects();
   },
 
-  // Recolor all blocks matching a specific color
   recolorByPalette(currentColor) {
-    const themeSelect = document.getElementById('mondrianTheme');
-    const themeKey = themeSelect?.value || 'classic';
-    const themes = {
-      classic: ['#ef4444', '#3b82f6', '#eab308', '#ffffff', '#ffffff'],
-      yongzhen: ['#8b5cf6', '#ec4899', '#f59e0b', '#06b6d4', '#1e293b'],
-      cyber: ['#06b6d4', '#f43f5e', '#a855f7', '#10b981'],
-      stained: ['#dc2626', '#2563eb', '#059669', '#d97706', '#7c3aed'],
-      retro: ['#b91c1c', '#047857', '#b45309', '#0369a1', '#44403c']
-    };
-    const palette = themes[themeKey] || themes.classic;
-    const nextColor = palette[Math.floor(Math.random() * palette.length)];
-
-    const canvas = document.getElementById('mondrianCanvas');
-    if (!canvas) return;
-
-    // Trigger canvas redraw with updated color
-    const randomBtn = document.getElementById('mondrianRandom');
-    if (randomBtn) randomBtn.click();
+    if (typeof this._recolorMondrian === 'function') {
+      this._recolorMondrian(currentColor);
+    }
   },
 
   // --- Lab 2: Emotion Color Explorer (Linked with YES 601 Student Artworks) ---
@@ -544,7 +574,7 @@ const AestheticLabs = {
             title: '16 4（甜）',
             author: '#11 六甲同學',
             img: 'assets/images/wish_3922270746.jpg',
-            quote: '甜美粉紅卡點西德幾何幾何結構'
+            quote: '甜美粉紅卡點西德幾何結構'
           }
         ]
       },
@@ -744,11 +774,10 @@ const AestheticLabs = {
     const countTag = document.getElementById('emotionWorksCountTag');
     if (!container || !displayBox) return;
 
-    // Render 8 compact emotion buttons in 2 rows of 4 columns
     container.innerHTML = Object.entries(emotionData).map(([key, item]) => `
-      <button data-emotion="${key}" class="emotion-btn px-2 sm:px-2.5 py-2 rounded-xl border border-slate-700 hover:border-pink-400/80 transition-all flex items-center justify-center gap-1.5 bg-slate-800/80 hover:bg-slate-700/80 group touch-target text-center">
+      <button type="button" data-emotion="${key}" class="emotion-btn px-2 sm:px-2.5 py-2 rounded-xl border border-slate-700 hover:border-pink-400/80 transition-all flex items-center justify-center gap-1.5 bg-slate-800/80 hover:bg-slate-700/80 group touch-target text-center">
         <span class="w-2.5 h-2.5 rounded-full shadow-sm flex-shrink-0" style="background-color: ${item.hex}"></span>
-        <span class="text-xs font-bold text-slate-200 group-hover:text-white truncate">${item.name.split(' ')[0]}</span>
+        <span class="text-xs sm:text-sm font-bold text-slate-200 group-hover:text-white">${item.name.split(' ')[0]}</span>
       </button>
     `).join('');
 
@@ -757,7 +786,9 @@ const AestheticLabs = {
       if (!item) return;
 
       document.querySelectorAll('.emotion-btn').forEach(btn => {
-        if (btn.dataset.emotion === key) {
+        const isActive = btn.dataset.emotion === key;
+        btn.setAttribute('aria-pressed', String(isActive));
+        if (isActive) {
           btn.classList.add('border-pink-400', 'bg-pink-950/70', 'ring-2', 'ring-pink-500/40');
         } else {
           btn.classList.remove('border-pink-400', 'bg-pink-950/70', 'ring-2', 'ring-pink-500/40');
@@ -768,52 +799,54 @@ const AestheticLabs = {
         countTag.textContent = `${item.featuredWorks.length} 件精選代表作`;
       }
 
+      const gridColsClass = item.featuredWorks.length === 2 ? 'grid-cols-2' : 'grid-cols-3';
+
       displayBox.innerHTML = `
         <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-br ${item.bg} bg-opacity-30 border ${item.borderColor} relative overflow-hidden transition-all duration-300 shadow-lg" style="box-shadow: 0 10px 25px -5px ${item.glowColor}">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 min-w-0">
               <span class="w-4 h-4 rounded-full shadow border border-white/50 flex-shrink-0" style="background-color: ${item.hex}"></span>
-              <h4 class="text-sm sm:text-base font-bold text-white drop-shadow">${item.name} 色彩心理解碼</h4>
+              <h4 class="text-sm sm:text-base font-bold text-white drop-shadow leading-snug">${item.name} 色彩解碼</h4>
             </div>
-            <div class="flex items-center gap-1.5">
-              <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-black/50 text-pink-200 border border-white/20">${item.hex}</span>
-              <span class="hidden sm:inline px-2 py-0.5 rounded-md text-[10px] font-semibold bg-black/40 text-slate-200 border border-white/10">${item.colorName}</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-black/50 text-pink-200 border border-white/20">${item.hex}</span>
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-black/40 text-slate-200 border border-white/10">${item.colorName}</span>
             </div>
           </div>
 
-          <p class="text-slate-200 text-xs leading-relaxed mb-3.5 drop-shadow-sm">${item.desc}</p>
+          <p class="text-slate-200 text-xs sm:text-sm leading-relaxed mb-3.5 drop-shadow-sm">${item.desc}</p>
 
           <!-- Featured Student Works Previews -->
           <div class="mb-3.5">
-            <div class="flex items-center justify-between text-[11px] text-pink-200/90 font-semibold mb-2">
-              <span class="flex items-center gap-1">
-                <i data-lucide="award" class="w-3.5 h-3.5 text-amber-300"></i>
-                六年甲班精選原創作品 (點擊立即賞析)：
+            <div class="flex items-center justify-between text-xs text-pink-200/90 font-semibold mb-2">
+              <span class="flex items-center gap-1.5">
+                <i data-lucide="award" class="w-3.5 h-3.5 text-amber-300 flex-shrink-0"></i>
+                六年甲班精選原創作品（點擊賞析）：
               </span>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div class="grid ${gridColsClass} gap-2">
               ${item.featuredWorks.map(w => `
-                <div onclick="AestheticLabs.openEmotionArtwork('${w.id}')" class="lab-preview-card p-1.5 rounded-xl bg-slate-900/80 border border-slate-700/80 hover:border-pink-400/70 cursor-pointer group flex flex-col justify-between">
-                  <div class="aspect-square rounded-lg overflow-hidden bg-slate-950 mb-1.5 relative">
-                    <img src="${w.img}" alt="${w.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.src='https://picsum.photos/200/200?blur=2'">
+                <button type="button" onclick="AestheticLabs.openEmotionArtwork('${w.id}')" class="lab-preview-card text-left p-1.5 rounded-xl bg-slate-900/85 border border-slate-700/80 hover:border-pink-400/70 cursor-pointer group flex flex-col justify-between">
+                  <div class="aspect-square w-full rounded-lg overflow-hidden bg-slate-950 mb-1.5 relative">
+                    <img src="${w.img}" alt="${w.title}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.style.opacity='0.35'">
                     <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                       <span class="w-7 h-7 rounded-full bg-pink-600/90 text-white flex items-center justify-center shadow-md">
                         <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
                       </span>
                     </div>
                   </div>
-                  <div class="px-0.5">
-                    <h5 class="text-[11px] font-bold text-white truncate group-hover:text-pink-300 transition-colors">${w.title}</h5>
-                    <p class="text-[10px] text-slate-400 truncate">${w.author}</p>
+                  <div class="px-0.5 w-full">
+                    <h5 class="text-[11px] sm:text-xs font-bold text-white truncate group-hover:text-pink-300 transition-colors">${w.title}</h5>
+                    <p class="text-[10px] sm:text-[11px] text-slate-400 truncate">${w.author}</p>
                   </div>
-                </div>
+                </button>
               `).join('')}
             </div>
           </div>
 
-          <button onclick="App.filterByCategory('emotion', '${item.filterTag}')" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-black/60 hover:bg-black/80 active:scale-95 text-white text-xs font-semibold rounded-xl border border-white/20 transition-all touch-target shadow">
-            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-300"></i>
-            在全景藝廊中探索所有「${item.filterTag}」作品 →
+          <button type="button" onclick="App.filterByCategory('emotion', '${item.filterTag}')" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-black/60 hover:bg-black/80 active:scale-95 text-white text-xs sm:text-sm font-semibold rounded-xl border border-white/20 transition-all touch-target shadow">
+            <i data-lucide="sparkles" class="w-4 h-4 text-amber-300 flex-shrink-0"></i>
+            <span>在藝廊探索所有「${item.filterTag}」作品 →</span>
           </button>
         </div>
       `;
@@ -828,7 +861,6 @@ const AestheticLabs = {
     setEmotion('sweet');
   },
 
-  // Open artwork directly in Lightbox modal
   openEmotionArtwork(id) {
     if (window.App && typeof window.App.openWorkInLightbox === 'function') {
       window.App.openWorkInLightbox(id);
@@ -851,27 +883,35 @@ const AestheticLabs = {
     const lightLabel = document.getElementById('glassLightLabel');
     const snapshotBtn = document.getElementById('glassSnapshot');
 
-    let lightX = 160, lightY = 140;
-    let targetLightX = 160, targetLightY = 140;
+    let w = 300, h = 240;
+    let lastDpr = 1;
+    let lightX = 150, lightY = 120;
+    let targetLightX = 150, targetLightY = 120;
     let lightMode = 'day'; // 'day', 'night', 'aurora'
     let isUserInteracting = false;
     let idleTimer = null;
     let animFrame = null;
     let startTime = Date.now();
 
-    function drawStainedGlass() {
+    function syncCanvasDimensions() {
+      const nextW = AestheticLabs.getElementInnerWidth(canvas.parentElement, 300);
+      const nextH = AestheticLabs.getResponsiveCanvasHeight();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const parentW = canvas.parentElement.clientWidth || 320;
-      const w = parentW;
-      const h = window.innerWidth < 640 ? 260 : 320;
 
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
+      if (nextW !== w || nextH !== h || dpr !== lastDpr || canvas.width === 0) {
+        w = nextW;
+        h = nextH;
+        lastDpr = dpr;
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        canvas.style.width = '100%';
+        canvas.style.height = `${h}px`;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
 
-      ctx.save();
-      ctx.scale(dpr, dpr);
+    function drawStainedGlass() {
+      syncCanvasDimensions();
 
       const pattern = patternSelect?.value || 'oldhouse';
       const opacity = parseFloat(opacitySlider?.value || 0.85);
@@ -903,7 +943,6 @@ const AestheticLabs = {
         lightGrad.addColorStop(0.6, 'rgba(6, 182, 212, 0.3)');
         lightGrad.addColorStop(1, 'rgba(6, 13, 36, 0)');
       } else {
-        // Natural sunlight 5500K
         lightGrad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
         lightGrad.addColorStop(0.2, 'rgba(254, 243, 199, 0.8)');
         lightGrad.addColorStop(0.5, 'rgba(186, 230, 253, 0.45)');
@@ -917,7 +956,6 @@ const AestheticLabs = {
       ctx.globalAlpha = opacity;
 
       if (pattern === 'oldhouse') {
-        // Taiwan Begonia Floral Embossed Glass (海棠花紋壓花玻璃)
         const step = window.innerWidth < 640 ? 52 : 64;
         const colors = ['#0284c7', '#059669', '#e11d48', '#d97706', '#7c3aed', '#0d9488'];
 
@@ -926,20 +964,17 @@ const AestheticLabs = {
             const tileIdx = (Math.floor(x / step) * 3 + Math.floor(y / step) * 7) % colors.length;
             const baseCol = colors[tileIdx];
 
-            // Distance to light affects luminosity
             const dist = Math.hypot(x + step / 2 - lightX, y + step / 2 - lightY);
             const lightBoost = Math.max(0, 1 - dist / (w * 0.65));
 
             ctx.fillStyle = baseCol;
             ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
 
-            // Shimmer overlay
             if (lightBoost > 0) {
               ctx.fillStyle = `rgba(255, 255, 255, ${lightBoost * 0.45})`;
               ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
             }
 
-            // Authentic 4-petal begonia floral embossing contours
             const cx = x + step / 2;
             const cy = y + step / 2;
             const petalR = step * 0.18;
@@ -947,7 +982,6 @@ const AestheticLabs = {
             ctx.strokeStyle = `rgba(255, 255, 255, ${0.35 + lightBoost * 0.4})`;
             ctx.lineWidth = 1.5;
 
-            // 4 Petals
             ctx.beginPath();
             ctx.arc(cx - petalR, cy, petalR, 0, Math.PI * 2);
             ctx.arc(cx + petalR, cy, petalR, 0, Math.PI * 2);
@@ -955,7 +989,6 @@ const AestheticLabs = {
             ctx.arc(cx, cy + petalR, petalR, 0, Math.PI * 2);
             ctx.stroke();
 
-            // Center pistil dot
             ctx.fillStyle = `rgba(255, 255, 255, ${0.5 + lightBoost * 0.5})`;
             ctx.beginPath();
             ctx.arc(cx, cy, 3, 0, Math.PI * 2);
@@ -963,7 +996,6 @@ const AestheticLabs = {
           }
         }
       } else if (pattern === 'diamond') {
-        // Taiwan Crossed Diamond Retro Glass (十字壓花與鑽石紋窗格)
         const size = window.innerWidth < 640 ? 36 : 44;
         const colors = ['#2563eb', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4'];
 
@@ -976,7 +1008,6 @@ const AestheticLabs = {
             ctx.fillStyle = col;
             ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
 
-            // Diamond inner facets
             ctx.strokeStyle = `rgba(255, 255, 255, ${0.4 + lightBoost * 0.45})`;
             ctx.lineWidth = 1.5;
             ctx.beginPath();
@@ -987,7 +1018,6 @@ const AestheticLabs = {
             ctx.closePath();
             ctx.stroke();
 
-            // Cross embossing lines
             ctx.beginPath();
             ctx.moveTo(x + 2, y + size / 2);
             ctx.lineTo(x + size - 2, y + size / 2);
@@ -997,7 +1027,6 @@ const AestheticLabs = {
           }
         }
       } else if (pattern === 'rose') {
-        // Gothic Rose Window (歐洲大教堂 哥德玫瑰彩繪花窗)
         const cx = w / 2, cy = h / 2;
         const maxR = Math.min(w, h) * 0.46;
         const rings = 4;
@@ -1029,7 +1058,6 @@ const AestheticLabs = {
           }
         }
       } else if (pattern === 'triangle') {
-        // Prismatic Triangle Facets (幾何立體 稜鏡三角折射)
         const size = window.innerWidth < 640 ? 40 : 50;
         for (let x = 0; x < w + size; x += size) {
           for (let y = 0; y < h + size; y += size) {
@@ -1059,7 +1087,7 @@ const AestheticLabs = {
 
       ctx.restore();
 
-      // Lead framing lines (黑鉛條 / 窗框結構)
+      // Lead framing lines
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = window.innerWidth < 640 ? 3.5 : 5;
 
@@ -1109,33 +1137,23 @@ const AestheticLabs = {
       ctx.arc(lightX, lightY, nodeR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Outer light ring
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(lightX, lightY, nodeR + 5, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
-
-      ctx.restore();
     }
 
-    // Smooth physics tracking and auto ambient tour
     function loop() {
       const now = Date.now();
       const t = (now - startTime) * 0.001;
 
       if (!isUserInteracting) {
-        // Gentle Lissajous figures auto-tour
-        const parentW = canvas.parentElement.clientWidth || 320;
-        const w = parentW;
-        const h = window.innerWidth < 640 ? 260 : 320;
-
         targetLightX = (w / 2) + Math.cos(t * 0.9) * (w * 0.35);
         targetLightY = (h / 2) + Math.sin(t * 1.4) * (h * 0.32);
       }
 
-      // Smooth lerp
       lightX += (targetLightX - lightX) * 0.15;
       lightY += (targetLightY - lightY) * 0.15;
 
@@ -1148,19 +1166,18 @@ const AestheticLabs = {
       if (idleTimer) clearTimeout(idleTimer);
 
       const rect = canvas.getBoundingClientRect();
-      targetLightX = clientX - rect.left;
-      targetLightY = clientY - rect.top;
+      const scaleX = rect.width ? (w / rect.width) : 1;
+      const scaleY = rect.height ? (h / rect.height) : 1;
+      targetLightX = (clientX - rect.left) * scaleX;
+      targetLightY = (clientY - rect.top) * scaleY;
 
-      // Resume auto-tour after 3.5 seconds of inactivity
       idleTimer = setTimeout(() => {
         isUserInteracting = false;
       }, 3500);
     }
 
-    // Mouse events
     canvas.addEventListener('mousemove', (e) => handleLightInput(e.clientX, e.clientY));
 
-    // Touch events for mobile & tablet (touch-action: none prevents scrolling jitter)
     canvas.addEventListener('touchstart', (e) => {
       if (e.touches && e.touches.length > 0) {
         handleLightInput(e.touches[0].clientX, e.touches[0].clientY);
@@ -1176,27 +1193,25 @@ const AestheticLabs = {
     if (patternSelect) patternSelect.addEventListener('change', drawStainedGlass);
     if (opacitySlider) opacitySlider.addEventListener('input', drawStainedGlass);
 
-    // Light Modes Toggle: Day -> Night -> Aurora -> Day
     if (lightModeToggle) {
       lightModeToggle.addEventListener('click', () => {
         if (lightMode === 'day') {
           lightMode = 'night';
-          lightModeToggle.innerHTML = `<i data-lucide="moon" class="w-4 h-4 text-amber-400"></i><span>夜晚小夜燈模式 (LED光)</span>`;
+          lightModeToggle.innerHTML = `<i data-lucide="moon" class="w-4 h-4 text-amber-400 flex-shrink-0"></i><span class="sm:hidden">夜晚小夜燈</span><span class="hidden sm:inline">夜晚小夜燈模式 (LED光)</span>`;
           if (lightLabel) lightLabel.textContent = '夜晚溫馨小夜燈';
         } else if (lightMode === 'night') {
           lightMode = 'aurora';
-          lightModeToggle.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4 text-pink-400"></i><span>霓虹極光光影 (奇幻彩光)</span>`;
+          lightModeToggle.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4 text-pink-400 flex-shrink-0"></i><span class="sm:hidden">霓虹極光彩光</span><span class="hidden sm:inline">霓虹極光光影 (奇幻彩光)</span>`;
           if (lightLabel) lightLabel.textContent = '霓虹極光折射中';
         } else {
           lightMode = 'day';
-          lightModeToggle.innerHTML = `<i data-lucide="sun" class="w-4 h-4 text-yellow-400"></i><span>白晝日照穿透模式 (自然光)</span>`;
+          lightModeToggle.innerHTML = `<i data-lucide="sun" class="w-4 h-4 text-yellow-400 flex-shrink-0"></i><span class="sm:hidden">白晝自然光模式</span><span class="hidden sm:inline">白晝日照穿透模式 (自然光)</span>`;
           if (lightLabel) lightLabel.textContent = '白晝自然光穿透';
         }
         if (window.lucide) lucide.createIcons();
       });
     }
 
-    // Snapshot button
     if (snapshotBtn) {
       snapshotBtn.addEventListener('click', () => {
         const link = document.createElement('a');
@@ -1206,14 +1221,14 @@ const AestheticLabs = {
       });
     }
 
-    let resizeTimer;
-    window.addEventListener('resize', () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => {
-        if (document.getElementById('stainedGlassCanvas')) drawStainedGlass();
-      }, 150);
-    });
+    if (window.ResizeObserver && canvas.parentElement) {
+      const ro = new ResizeObserver(() => syncCanvasDimensions());
+      ro.observe(canvas.parentElement);
+    } else {
+      window.addEventListener('resize', () => syncCanvasDimensions());
+    }
 
+    syncCanvasDimensions();
     if (animFrame) cancelAnimationFrame(animFrame);
     loop();
   }
