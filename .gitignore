@@ -1,4 +1,3 @@
 # Gitignore for Yongzhen STEM+Art Showcase
-assets/videos/
 .DS_Store
 Thumbs.db

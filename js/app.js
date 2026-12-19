@@ -11,6 +11,8 @@ const App = {
   pageSize: 20,
   filteredWorks: [],
   currentLightboxIndex: -1,
+  showAllEpisodes: false,
+  showAllTutorials: false,
   touchStartX: 0,
   touchStartY: 0,
   touchEndX: 0,
@@ -258,51 +260,126 @@ const App = {
   },
 
   // --- Documentary Episodes ---
+  toggleAllEpisodes() {
+    this.showAllEpisodes = !this.showAllEpisodes;
+    this.renderEpisodes();
+    if (!this.showAllEpisodes) {
+      document.getElementById('videos')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  },
+
   renderEpisodes() {
     const container = document.getElementById('episodesContainer');
+    const toggleWrap = document.getElementById('episodesToggleWrap');
+    const countLabel = document.getElementById('episodesCountLabel');
     if (!container || !this.data.episodes) return;
 
-    const featured = this.data.episodes.slice(0, 12);
-    container.innerHTML = featured.map(ep => `
-      <div class="glass-card rounded-2xl overflow-hidden group hover:border-cyan-500/40 transition-all flex flex-col justify-between">
-        <div class="p-4 sm:p-5">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <span class="badge-tag bg-red-500/15 text-red-300 border border-red-500/30 text-[11px]">
-              <i data-lucide="video" class="w-3 h-3 flex-shrink-0"></i>
-              卓越領航紀錄片
-            </span>
-            <span class="text-[11px] text-slate-400 font-mono flex-shrink-0">1080P</span>
-          </div>
-          <h4 class="text-sm sm:text-base font-bold text-white line-clamp-2 group-hover:text-cyan-300 transition-colors mb-2 leading-snug">${ep.title}</h4>
-          ${ep.body ? `<div class="text-xs sm:text-sm text-slate-300 line-clamp-2 leading-relaxed mb-3">${ep.body}</div>` : ''}
-        </div>
+    const total = this.data.episodes.length;
+    const featuredCount = Math.min(12, total);
+    const list = this.showAllEpisodes ? this.data.episodes : this.data.episodes.slice(0, featuredCount);
 
-        <div class="p-4 sm:p-5 pt-0">
-          <button type="button" onclick="App.openVideoModal('${ep.video_url || ep.url}', '${encodeURIComponent(ep.title)}')" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-lg shadow-indigo-950 flex items-center justify-center gap-2 transition-all touch-target">
-            <i data-lucide="play" class="w-4 h-4 fill-current flex-shrink-0"></i> 播放精華影片
+    if (countLabel) {
+      countLabel.textContent = `顯示 ${list.length} / ${total} 部`;
+    }
+
+    container.innerHTML = list.map((ep, idx) => {
+      const videoUrl = ep.video_url || ep.url || '';
+      const posterUrl = ep.poster_url || '';
+      const safeUrl = videoUrl.replace(/'/g, "\\'");
+      const safePoster = posterUrl.replace(/'/g, "\\'");
+      const encodedTitle = encodeURIComponent(ep.title || '專題紀錄片');
+      const badgeText = ep.badge || '卓越領航紀錄片';
+      const durText = ep.duration || 'HD';
+
+      return `
+        <article class="glass-card rounded-2xl overflow-hidden group hover:border-cyan-500/40 transition-all flex flex-col justify-between">
+          <div>
+            ${posterUrl ? `
+              <button type="button" onclick="App.openVideoModal('${safeUrl}', '${encodedTitle}', '${safePoster}')" aria-label="播放：${ep.title}" class="block w-full relative aspect-video overflow-hidden bg-slate-950">
+                <img src="${posterUrl}" alt="${ep.title}" loading="lazy" class="w-full h-full object-cover ${ep.orientation === 'portrait' ? 'object-center' : 'object-cover'} group-hover:scale-105 transition-transform duration-300">
+                <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/10 flex items-center justify-center group-hover:bg-black/25 transition-all">
+                  <span class="w-12 h-12 rounded-full bg-indigo-600/95 text-white flex items-center justify-center shadow-xl border border-white/25 group-hover:scale-110 transition-transform">
+                    <i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i>
+                  </span>
+                </div>
+                <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 text-white text-[11px] font-mono font-bold border border-white/15">${durText}</span>
+                ${ep.orientation === 'portrait' ? `<span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-cyan-950/85 text-cyan-200 text-[10px] font-bold border border-cyan-500/40">直式影音</span>` : ''}
+              </button>
+            ` : ''}
+            <div class="p-4 sm:p-5 pb-3">
+              <div class="flex items-center justify-between gap-2 mb-2.5">
+                <span class="badge-tag bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 text-[11px]">
+                  <i data-lucide="video" class="w-3 h-3 flex-shrink-0"></i>
+                  ${badgeText}
+                </span>
+                <span class="text-[11px] text-slate-400 font-mono flex-shrink-0">MP4</span>
+              </div>
+              <h4 class="text-sm sm:text-base font-bold text-white line-clamp-2 group-hover:text-cyan-300 transition-colors leading-snug mb-1.5">${ep.title}</h4>
+              ${ep.body ? `<div class="text-xs sm:text-sm text-slate-300 line-clamp-2 leading-relaxed">${ep.body}</div>` : ''}
+            </div>
+          </div>
+
+          <div class="p-4 sm:p-5 pt-0">
+            <button type="button" onclick="App.openVideoModal('${safeUrl}', '${encodedTitle}', '${safePoster}')" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-lg shadow-indigo-950 flex items-center justify-center gap-2 transition-all touch-target">
+              <i data-lucide="play" class="w-4 h-4 fill-current flex-shrink-0"></i> 播放精華影片
+            </button>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    if (toggleWrap) {
+      if (total > featuredCount) {
+        toggleWrap.innerHTML = `
+          <button type="button" onclick="App.toggleAllEpisodes()" class="px-5 py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-100 text-xs sm:text-sm font-bold border border-indigo-500/40 hover:border-indigo-400 flex items-center gap-2 transition-all touch-target">
+            <i data-lucide="${this.showAllEpisodes ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4 text-indigo-300"></i>
+            <span>${this.showAllEpisodes ? '收合紀錄片清單' : `展開全部 ${total} 部紀錄片`}</span>
           </button>
-        </div>
-      </div>
-    `).join('');
+        `;
+      } else {
+        toggleWrap.innerHTML = '';
+      }
+    }
+
+    if (window.lucide) lucide.createIcons();
   },
 
   // --- YouTube Tutorials ---
+  toggleAllTutorials() {
+    this.showAllTutorials = !this.showAllTutorials;
+    this.renderTutorials();
+  },
+
   renderTutorials() {
     const container = document.getElementById('tutorialsContainer');
+    const toggleWrap = document.getElementById('tutorialsToggleWrap');
+    const countLabel = document.getElementById('tutorialsCountLabel');
     if (!container || !this.data.tutorials) return;
 
-    const featured = this.data.tutorials.slice(0, 8);
-    container.innerHTML = featured.map(tut => {
+    const total = this.data.tutorials.length;
+    const featuredCount = Math.min(8, total);
+    const list = this.showAllTutorials ? this.data.tutorials : this.data.tutorials.slice(0, featuredCount);
+
+    if (countLabel) {
+      countLabel.textContent = `顯示 ${list.length} / ${total} 部`;
+    }
+
+    container.innerHTML = list.map(tut => {
+      const tutUrl = tut.url || tut.video_url || '';
+      const safeUrl = tutUrl.replace(/'/g, "\\'");
+      const encodedTitle = encodeURIComponent(tut.title || '教學示範');
+      const isEmbeddable = tut.embeddable !== false;
       let ytId = '';
-      const match = (tut.url || tut.video_url || '').match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
+      const match = tutUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
       if (match) ytId = match[1];
       const thumbUrl = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '';
+      const safeThumb = thumbUrl.replace(/'/g, "\\'");
 
       return `
-        <div class="glass-card rounded-2xl overflow-hidden group hover:border-purple-500/40 transition-all flex flex-col justify-between">
+        <article class="glass-card rounded-2xl overflow-hidden group hover:border-purple-500/40 transition-all flex flex-col justify-between">
           <div>
-            ${thumbUrl ? `
-              <button type="button" onclick="App.openVideoModal('${tut.url || tut.video_url}', '${encodeURIComponent(tut.title)}')" aria-label="播放：${tut.title}" class="block w-full relative aspect-video overflow-hidden bg-slate-900">
+            ${thumbUrl ? (isEmbeddable ? `
+              <button type="button" onclick="App.openVideoModal('${safeUrl}', '${encodedTitle}', '${safeThumb}', true)" aria-label="播放：${tut.title}" class="block w-full relative aspect-video overflow-hidden bg-slate-900">
                 <img src="${thumbUrl}" alt="${tut.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy">
                 <div class="absolute inset-0 bg-black/35 flex items-center justify-center group-hover:bg-black/20 transition-all">
                   <span class="w-11 h-11 rounded-full bg-red-600/95 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
@@ -310,20 +387,51 @@ const App = {
                   </span>
                 </div>
               </button>
-            ` : ''}
+            ` : `
+              <a href="${tutUrl}" target="_blank" rel="noopener noreferrer" aria-label="前往 YouTube 觀看：${tut.title}" class="block w-full relative aspect-video overflow-hidden bg-slate-900">
+                <img src="${thumbUrl}" alt="${tut.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy">
+                <div class="absolute inset-0 bg-black/45 flex items-center justify-center group-hover:bg-black/30 transition-all">
+                  <span class="w-11 h-11 rounded-full bg-red-600/95 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                    <i data-lucide="external-link" class="w-5 h-5"></i>
+                  </span>
+                </div>
+                <span class="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-black/80 text-amber-300 text-[10px] font-bold border border-amber-500/40">需於 YouTube 觀看</span>
+              </a>
+            `) : ''}
             <div class="p-4">
               <h4 class="text-sm font-bold text-white line-clamp-2 group-hover:text-purple-300 transition-colors leading-snug">${tut.title}</h4>
             </div>
           </div>
 
           <div class="p-4 pt-0">
-            <button type="button" onclick="App.openVideoModal('${tut.url || tut.video_url}', '${encodeURIComponent(tut.title)}')" class="w-full py-2.5 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs sm:text-sm font-semibold border border-slate-700 flex items-center justify-center gap-1.5 transition-all touch-target">
-              <i data-lucide="play-circle" class="w-4 h-4 text-red-500 flex-shrink-0"></i> 開啟教學示範
-            </button>
+            ${isEmbeddable ? `
+              <button type="button" onclick="App.openVideoModal('${safeUrl}', '${encodedTitle}', '${safeThumb}', true)" class="w-full py-2.5 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs sm:text-sm font-semibold border border-slate-700 flex items-center justify-center gap-1.5 transition-all touch-target">
+                <i data-lucide="play-circle" class="w-4 h-4 text-red-500 flex-shrink-0"></i> 開啟教學示範
+              </button>
+            ` : `
+              <a href="${tutUrl}" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-3 rounded-xl bg-red-600/20 hover:bg-red-600 active:scale-95 text-red-200 hover:text-white text-xs sm:text-sm font-semibold border border-red-500/40 flex items-center justify-center gap-1.5 transition-all touch-target">
+                <i data-lucide="external-link" class="w-4 h-4 flex-shrink-0"></i> 前往 YouTube 觀看
+              </a>
+            `}
           </div>
-        </div>
+        </article>
       `;
     }).join('');
+
+    if (toggleWrap) {
+      if (total > featuredCount) {
+        toggleWrap.innerHTML = `
+          <button type="button" onclick="App.toggleAllTutorials()" class="px-5 py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-100 text-xs sm:text-sm font-bold border border-purple-500/40 hover:border-purple-400 flex items-center gap-2 transition-all touch-target">
+            <i data-lucide="${this.showAllTutorials ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4 text-purple-300"></i>
+            <span>${this.showAllTutorials ? '收合教學影片' : `展開全部 ${total} 部教學示範`}</span>
+          </button>
+        `;
+      } else {
+        toggleWrap.innerHTML = '';
+      }
+    }
+
+    if (window.lucide) lucide.createIcons();
   },
 
   // --- Documents & Presentation Files ---
@@ -333,8 +441,12 @@ const App = {
 
     container.innerHTML = this.data.documents.map((doc, idx) => {
       const targetHref = doc.file_url || doc.online_url || '#';
-      const isPdf = targetHref.toLowerCase().endsWith('.pdf');
+      const lowerHref = targetHref.toLowerCase();
+      const isPdf = lowerHref.endsWith('.pdf');
+      const isVideo = /\.(mp4|mov|webm|m4v)(\?|$)/i.test(lowerHref);
       const isFeatured = idx === 0 && doc.cover_url;
+      const safeHref = targetHref.replace(/'/g, "\\'");
+      const safeCover = (doc.cover_url || '').replace(/'/g, "\\'");
 
       if (isFeatured) {
         return `
@@ -366,27 +478,32 @@ const App = {
         <div class="glass-card p-4 sm:p-5 rounded-2xl border border-indigo-500/30 hover:border-indigo-400 transition-all flex flex-col justify-between gap-4">
           <div class="flex items-start gap-3.5 min-w-0">
             ${doc.cover_url ? `
-              <img src="${doc.cover_url}" alt="${doc.title}" class="w-14 h-20 object-cover rounded-xl border border-indigo-500/40 flex-shrink-0 cursor-pointer hover:scale-105 transition-transform" onclick="App.openPdfModal('${targetHref}', '${encodeURIComponent(doc.title)}')">
+              <img src="${doc.cover_url}" alt="${doc.title}" class="w-14 h-20 object-cover rounded-xl border border-indigo-500/40 flex-shrink-0 cursor-pointer hover:scale-105 transition-transform" onclick="${isVideo ? `App.openVideoModal('${safeHref}', '${encodeURIComponent(doc.title)}', '${safeCover}')` : `App.openPdfModal('${safeHref}', '${encodeURIComponent(doc.title)}')`}">
             ` : `
               <div class="w-11 h-11 rounded-xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center flex-shrink-0 border border-indigo-500/25">
-                <i data-lucide="file-text" class="w-5 h-5"></i>
+                <i data-lucide="${isVideo ? 'film' : 'file-text'}" class="w-5 h-5"></i>
               </div>
             `}
             <div class="min-w-0 flex-1">
               <h4 class="text-sm sm:text-base font-bold text-white line-clamp-2 leading-snug mb-1 break-words">${doc.title}</h4>
-              <p class="text-xs sm:text-sm text-slate-400 line-clamp-2 leading-relaxed">${doc.body || '跨領域美感課程完整教學手冊與成果簡報檔案'}</p>
+              <p class="text-xs sm:text-sm text-slate-400 line-clamp-2 leading-relaxed">${doc.body || (isVideo ? '跨領域美感成果輪播影片，支援手機與平板直接播放與下載。' : '跨領域美感課程完整教學手冊與成果簡報檔案')}</p>
             </div>
           </div>
-          <div class="grid ${isPdf ? 'grid-cols-2' : 'grid-cols-1'} gap-2 pt-3 border-t border-slate-800/80">
+          <div class="grid ${(isPdf || isVideo) ? 'grid-cols-2' : 'grid-cols-1'} gap-2 pt-3 border-t border-slate-800/80">
             ${isPdf ? `
-              <button type="button" onclick="App.openPdfModal('${targetHref}', '${encodeURIComponent(doc.title)}')" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-indigo-300 text-xs sm:text-sm font-bold border border-indigo-500/40 transition-all flex items-center justify-center gap-1.5 touch-target">
+              <button type="button" onclick="App.openPdfModal('${safeHref}', '${encodeURIComponent(doc.title)}')" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-indigo-300 text-xs sm:text-sm font-bold border border-indigo-500/40 transition-all flex items-center justify-center gap-1.5 touch-target">
                 <i data-lucide="eye" class="w-4 h-4 flex-shrink-0"></i>
                 <span>線上預覽</span>
               </button>
+            ` : isVideo ? `
+              <button type="button" onclick="App.openVideoModal('${safeHref}', '${encodeURIComponent(doc.title)}', '${safeCover}')" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-cyan-300 text-xs sm:text-sm font-bold border border-cyan-500/40 transition-all flex items-center justify-center gap-1.5 touch-target">
+                <i data-lucide="play" class="w-4 h-4 flex-shrink-0 fill-current"></i>
+                <span>線上播放</span>
+              </button>
             ` : ''}
-            <a href="${targetHref}" target="_blank" rel="noopener noreferrer" ${isPdf ? 'download' : ''} class="w-full px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 touch-target">
-              <i data-lucide="${isPdf ? 'download' : 'external-link'}" class="w-4 h-4 flex-shrink-0"></i>
-              <span>${isPdf ? '下載 PDF' : '開啟資源'}</span>
+            <a href="${targetHref}" target="_blank" rel="noopener noreferrer" ${(isPdf || isVideo) ? 'download' : ''} class="w-full px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 touch-target">
+              <i data-lucide="${(isPdf || isVideo) ? 'download' : 'external-link'}" class="w-4 h-4 flex-shrink-0"></i>
+              <span>${isPdf ? '下載 PDF' : (isVideo ? '下載影片' : '開啟資源')}</span>
             </a>
           </div>
         </div>
@@ -1044,7 +1161,7 @@ const App = {
     }
   },
 
-  openVideoModal(url, encodedTitle) {
+  openVideoModal(url, encodedTitle, posterUrl = '', embeddable = true) {
     const modal = document.getElementById('videoModal');
     const container = document.getElementById('videoPlayerContainer');
     const titleEl = document.getElementById('videoModalTitle');
@@ -1053,23 +1170,83 @@ const App = {
     const title = decodeURIComponent(encodedTitle || '教學影音紀錄');
     if (titleEl) titleEl.innerText = title;
 
-    const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
+    const ytMatch = (url || '').match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
     if (ytMatch) {
       const ytId = ytMatch[1];
-      container.innerHTML = `
-        <div class="aspect-video w-full">
-          <iframe class="w-full h-full rounded-xl" src="https://www.youtube.com/embed/${ytId}?autoplay=1" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-        </div>
-      `;
+      const thumb = posterUrl || `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
+      if (!embeddable) {
+        container.innerHTML = `
+          <div class="w-full rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 p-5 sm:p-7 text-center flex flex-col items-center gap-4">
+            <img src="${thumb}" alt="${title}" class="w-full max-w-md aspect-video object-cover rounded-xl border border-slate-700 shadow-lg">
+            <div class="space-y-1.5 max-w-md">
+              <p class="text-sm sm:text-base font-bold text-white">此影片擁有者未開放於外部網站內嵌播放</p>
+              <p class="text-xs sm:text-sm text-slate-400">請點擊下方按鈕直接前往 YouTube 平台觀看完整教學內容。</p>
+            </div>
+            <a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-white text-sm font-bold shadow-lg transition-all touch-target">
+              <i data-lucide="external-link" class="w-4 h-4"></i>
+              <span>前往 YouTube 觀看</span>
+            </a>
+          </div>
+        `;
+      } else {
+        container.innerHTML = `
+          <div class="flex flex-col gap-3">
+            <div class="aspect-video w-full bg-black rounded-xl overflow-hidden">
+              <iframe class="w-full h-full" src="https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0" title="${title}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+            </div>
+            <div class="flex justify-end">
+              <a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-xs sm:text-sm text-slate-200 border border-slate-700 font-semibold transition-all touch-target">
+                <i data-lucide="external-link" class="w-3.5 h-3.5 text-red-400"></i>
+                <span>在 YouTube 開啟</span>
+              </a>
+            </div>
+          </div>
+        `;
+      }
     } else {
+      const safePosterAttr = posterUrl ? `poster="${posterUrl}"` : '';
       container.innerHTML = `
-        <div class="aspect-video w-full bg-black rounded-xl overflow-hidden flex items-center justify-center">
-          <video controls autoplay playsinline class="w-full h-full">
-            <source src="${url}">
-            您的瀏覽器不支援 HTML5 影片播放。
-          </video>
+        <div class="flex flex-col gap-3">
+          <div id="html5VideoBox" class="w-full bg-black rounded-xl overflow-hidden flex items-center justify-center border border-slate-800">
+            <video id="modalHtml5Video" controls autoplay playsinline preload="metadata" ${safePosterAttr} class="w-full max-h-[60dvh] sm:max-h-[68dvh] bg-black">
+              <source src="${url}" type="video/mp4">
+              您的瀏覽器不支援 HTML5 影片播放。
+            </video>
+          </div>
+          <div id="html5VideoError" class="hidden rounded-xl bg-amber-950/50 border border-amber-500/40 p-4 text-center space-y-3">
+            <p class="text-sm font-bold text-amber-200">影片目前無法在此視窗內播放，可能因網路暫時中斷或裝置編碼限制。</p>
+            <div class="flex flex-wrap justify-center gap-2.5">
+              <a href="${url}" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 touch-target">
+                <i data-lucide="external-link" class="w-4 h-4"></i> 新分頁開啟播放
+              </a>
+              <a href="${url}" download class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 touch-target">
+                <i data-lucide="download" class="w-4 h-4"></i> 下載 MP4 影片
+              </a>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <span>支援手機／平板全螢幕與快轉拖曳播放</span>
+            <div class="flex items-center gap-2">
+              <a href="${url}" target="_blank" rel="noopener noreferrer" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold inline-flex items-center gap-1.5 touch-target">
+                <i data-lucide="external-link" class="w-3.5 h-3.5 text-cyan-400"></i> 新分頁
+              </a>
+              <a href="${url}" download class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold inline-flex items-center gap-1.5 touch-target">
+                <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i> 下載
+              </a>
+            </div>
+          </div>
         </div>
       `;
+
+      const vid = document.getElementById('modalHtml5Video');
+      const errBox = document.getElementById('html5VideoError');
+      if (vid && errBox) {
+        const showErr = () => errBox.classList.remove('hidden');
+        vid.addEventListener('error', showErr);
+        const srcEl = vid.querySelector('source');
+        if (srcEl) srcEl.addEventListener('error', showErr);
+        vid.play().catch(() => { /* Autoplay may be blocked by browser policy; user can tap Play */ });
+      }
     }
 
     modal.classList.remove('hidden');

@@ -37,7 +37,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=20261219">
 </head>
 <body class="bg-[#030612] text-slate-100 selection:bg-indigo-500 selection:text-white relative">
 
@@ -195,7 +195,7 @@
           <div class="text-xs sm:text-sm font-medium text-slate-300">課堂實踐剪影</div>
         </div>
         <div class="glass-card stat-card-3 p-4 sm:p-6 rounded-2xl text-center">
-          <div class="text-2xl sm:text-4xl font-black text-cyan-400 mb-1" id="statVideos">63+</div>
+          <div class="text-2xl sm:text-4xl font-black text-cyan-400 mb-1" id="statVideos">58</div>
           <div class="text-xs sm:text-sm font-medium text-slate-300">專題影音與示範</div>
         </div>
         <div class="glass-card stat-card-4 p-4 sm:p-6 rounded-2xl text-center">
@@ -508,28 +508,36 @@
           </div>
           <h2 class="text-2xl sm:text-4xl lg:text-5xl font-black text-white mt-1">卓越領航 影音專區</h2>
         </div>
-        <p class="text-slate-300 text-sm leading-relaxed max-w-md">
-          收錄 EP13～EP17 跨領域美感教育卓越領航計畫紀錄片、策展小組發表與 YouTube 幾何美學教學示範。
+      <p class="text-slate-300 text-sm leading-relaxed max-w-md">
+          收錄 EP0～EP17 跨領域美感教育卓越領航計畫與畢業成果紀錄片，以及 YouTube 幾何美學教學示範，全站支援手機與平板直接播放。
         </p>
       </div>
 
       <!-- Episodes -->
-      <h3 class="text-lg sm:text-xl font-bold text-white mb-4 sm:mb-6 flex items-center gap-2">
-        <i data-lucide="clapperboard" class="w-5 h-5 text-indigo-400 flex-shrink-0"></i>
-        專題紀錄片影音集錦
-      </h3>
-      <div id="episodesContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 mb-12 sm:mb-16">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4 sm:mb-6">
+        <h3 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+          <i data-lucide="clapperboard" class="w-5 h-5 text-indigo-400 flex-shrink-0"></i>
+          專題紀錄片影音集錦
+        </h3>
+        <span id="episodesCountLabel" class="text-xs sm:text-sm text-indigo-300 font-mono font-semibold"></span>
+      </div>
+      <div id="episodesContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
         <!-- Populated dynamically by app.js -->
       </div>
+      <div id="episodesToggleWrap" class="flex justify-center mt-6 mb-12 sm:mb-16"></div>
 
       <!-- YouTube Tutorials -->
-      <h3 class="text-lg sm:text-xl font-bold text-white mb-4 sm:mb-6 flex items-center gap-2">
-        <i data-lucide="play-circle" class="w-5 h-5 text-red-400 flex-shrink-0"></i>
-        跨域技法與幾何教學精選
-      </h3>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4 sm:mb-6">
+        <h3 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+          <i data-lucide="play-circle" class="w-5 h-5 text-red-400 flex-shrink-0"></i>
+          跨域技法與幾何教學精選
+        </h3>
+        <span id="tutorialsCountLabel" class="text-xs sm:text-sm text-purple-300 font-mono font-semibold"></span>
+      </div>
       <div id="tutorialsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         <!-- Populated dynamically by app.js -->
       </div>
+      <div id="tutorialsToggleWrap" class="flex justify-center mt-6"></div>
     </div>
   </section>
 
@@ -575,7 +583,7 @@
         <!-- Search -->
         <div class="relative">
           <i data-lucide="search" class="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input type="search" id="gallerySearch" placeholder="搜尋作品名稱、座號、姓名或關鍵字..." aria-label="搜尋作品" class="w-full pl-10 sm:pl-12 pr-12 py-3 rounded-xl sm:rounded-2xl bg-slate-900 text-base sm:text-sm text-white placeholder-slate-400 border border-slate-700 focus:outline-none focus:border-indigo-500 transition-all touch-target">
+          <input type="search" id="gallerySearch" placeholder="搜尋作品、座號或姓名..." aria-label="搜尋作品" class="w-full pl-10 sm:pl-12 pr-12 py-3 rounded-xl sm:rounded-2xl bg-slate-900 text-base sm:text-sm text-white placeholder-slate-400 border border-slate-700 focus:outline-none focus:border-indigo-500 transition-all touch-target">
           <button id="gallerySearchClear" type="button" aria-label="清除搜尋文字" class="hidden absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center transition-colors touch-target">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
@@ -788,8 +796,8 @@
   </div>
 
   <!-- Scripts -->
-  <script src="js/data-helper.js"></script>
-  <script src="js/labs.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/data-helper.js?v=20261219"></script>
+  <script src="js/labs.js?v=20261219"></script>
+  <script src="js/app.js?v=20261219"></script>
 </body>
 </html>
