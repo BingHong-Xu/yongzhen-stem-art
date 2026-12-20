@@ -518,9 +518,10 @@ const App = {
 
     // Check if local image exists/valid
     if (rawLocal && (rawLocal.startsWith('assets/images/') || /\.(jpg|jpeg|png|gif|webp|svg)($|\?)/i.test(rawLocal))) {
+      const bustSrc = rawLocal.startsWith('assets/images/') && !rawLocal.includes('?') ? `${rawLocal}?v=20261220` : rawLocal;
       return {
         type: 'image',
-        src: rawLocal,
+        src: bustSrc,
         fallbackSrc: (rawOnline && /\.(jpg|jpeg|png|gif|webp|svg)($|\?)/i.test(rawOnline)) ? rawOnline : ''
       };
     }
