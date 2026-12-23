@@ -5,6 +5,7 @@
 const App = {
   data: null,
   currentCategory: 'all',
+  currentSubcategory: 'all',
   currentTab: 'artworks', // 'artworks' or 'process'
   searchQuery: '',
   currentPage: 1,
@@ -574,6 +575,159 @@ const App = {
     };
   },
 
+  getCategoryMeta(tab) {
+    if (tab === 'process') {
+      return [
+        { id: 'all', label: '全部花絮' },
+        { id: 'proc_part1', label: 'PART 1 自畫像實作' },
+        { id: 'proc_part2', label: 'PART 2 窗花與蒙德里安' },
+        { id: 'proc_part3', label: 'PART 3 燈罩與四面體' },
+        { id: 'proc_part4', label: 'PART 4 版畫與老屋顏' },
+        { id: 'proc_sel', label: '情緒色彩 SEL' },
+        { id: 'proc_bouquet', label: '感恩花束製作' },
+        { id: 'proc_museum', label: '美術館校外教學' },
+        { id: 'proc_expo', label: '成果展與策展' }
+      ];
+    }
+    return [
+      { id: 'all', label: '全部作品' },
+      { id: 'part1', label: 'PART 1 星際自畫像' },
+      { id: 'part2', label: 'PART 2 星際導航格點' },
+      { id: 'part3', label: 'PART 3 宇宙密碼小夜燈' },
+      { id: 'part4', label: 'PART 4 母星印象・版畫' },
+      { id: 'emotion', label: '色彩情緒學 (SEL)' },
+      { id: 'zentangle', label: '禪繞畫 (1089)' },
+      { id: 'geometry', label: '正四面體與幾何' },
+      { id: 'bouquet', label: '感恩花束' },
+      { id: 'guide', label: '導覽與教學資源' }
+    ];
+  },
+
+  renderFilterBars() {
+    const filterBar = document.getElementById('galleryFilterBar');
+    const filterWrapper = document.getElementById('galleryFilterScrollWrapper');
+    const heading = document.getElementById('galleryFilterHeading');
+    if (!filterBar) return;
+
+    const sourceList = this.currentTab === 'process'
+      ? (this.data.process_photos || [])
+      : (this.data.student_works || []);
+
+    if (heading) {
+      heading.textContent = this.currentTab === 'process' ? '依花絮主題篩選' : '依主題單元篩選';
+    }
+
+    const counts = { all: sourceList.length };
+    sourceList.forEach(item => {
+      const cat = item.category || 'guide';
+      counts[cat] = (counts[cat] || 0) + 1;
+    });
+
+    const cats = this.getCategoryMeta(this.currentTab).filter(c => c.id === 'all' || (counts[c.id] || 0) > 0);
+    filterBar.innerHTML = cats.map(c => {
+      const active = this.currentCategory === c.id;
+      return `
+        <button type="button" data-category="${c.id}" aria-pressed="${active}" class="gallery-filter-btn ${active ? 'active' : ''} px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex-shrink-0 touch-target inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span>${c.label}</span>
+          <span class="font-mono text-[11px] opacity-80">(${counts[c.id] || 0})</span>
+        </button>
+      `;
+    }).join('');
+
+    filterBar.querySelectorAll('.gallery-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.currentCategory = btn.dataset.category || 'all';
+        this.currentSubcategory = 'all';
+        this.currentPage = 1;
+        this.renderFilterBars();
+        this.updateFilteredWorks();
+        this.renderGallery();
+      });
+    });
+
+    if (filterWrapper) {
+      const updateFade = () => {
+        const atEnd = filterBar.scrollLeft + filterBar.clientWidth >= filterBar.scrollWidth - 8;
+        filterWrapper.classList.toggle('scrolled-end', atEnd);
+      };
+      filterBar.onscroll = updateFade;
+      requestAnimationFrame(updateFade);
+    }
+
+    this.renderSubFilters();
+  },
+
+  renderSubFilters() {
+    const section = document.getElementById('gallerySubFilterSection');
+    const bar = document.getElementById('gallerySubFilterBar');
+    const wrapper = document.getElementById('gallerySubFilterScrollWrapper');
+    if (!section || !bar) return;
+
+    if (this.currentCategory === 'all') {
+      section.classList.add('hidden');
+      bar.innerHTML = '';
+      return;
+    }
+
+    const sourceList = (this.currentTab === 'process'
+      ? (this.data.process_photos || [])
+      : (this.data.student_works || []))
+      .filter(item => item.category === this.currentCategory);
+
+    const subCounts = {};
+    const subOrder = [];
+    sourceList.forEach(item => {
+      const sub = item.subcategory;
+      if (!sub) return;
+      if (!(sub in subCounts)) {
+        subCounts[sub] = 0;
+        subOrder.push(sub);
+      }
+      subCounts[sub]++;
+    });
+
+    if (subOrder.length < 2) {
+      section.classList.add('hidden');
+      bar.innerHTML = '';
+      return;
+    }
+
+    section.classList.remove('hidden');
+    const pills = [
+      { id: 'all', label: '全部細項', count: sourceList.length },
+      ...subOrder.map(s => ({ id: s, label: s, count: subCounts[s] }))
+    ];
+
+    bar.innerHTML = pills.map(p => {
+      const active = this.currentSubcategory === p.id;
+      return `
+        <button type="button" data-subcategory="${p.id}" aria-pressed="${active}" class="gallery-subfilter-btn ${active ? 'active' : ''} px-3 py-2 rounded-xl text-xs font-semibold transition-all flex-shrink-0 min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1 whitespace-nowrap">
+          <span>${p.label}</span>
+          <span class="font-mono text-[11px] opacity-80">(${p.count})</span>
+        </button>
+      `;
+    }).join('');
+
+    bar.querySelectorAll('.gallery-subfilter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.currentSubcategory = btn.dataset.subcategory || 'all';
+        this.currentPage = 1;
+        this.renderSubFilters();
+        this.updateFilteredWorks();
+        this.renderGallery();
+      });
+    });
+
+    if (wrapper) {
+      const updateFade = () => {
+        const atEnd = bar.scrollLeft + bar.clientWidth >= bar.scrollWidth - 8;
+        wrapper.classList.toggle('scrolled-end', atEnd);
+      };
+      bar.onscroll = updateFade;
+      requestAnimationFrame(updateFade);
+    }
+  },
+
   initGallery() {
     const artworksBadge = document.getElementById('artworksCountBadge');
     if (artworksBadge) {
@@ -586,6 +740,7 @@ const App = {
       processBadge.textContent = `(${count} 張)`;
     }
 
+    this.renderFilterBars();
     this.updateFilteredWorks();
     this.renderGallery();
 
@@ -619,39 +774,28 @@ const App = {
       });
     }
 
-    const filterButtons = document.querySelectorAll('.gallery-filter-btn');
-    filterButtons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        filterButtons.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        this.currentCategory = btn.dataset.category || 'all';
-        this.currentPage = 1;
-        this.updateFilteredWorks();
-        this.renderGallery();
-      });
-    });
-
-    // Update scroll fade indicator on horizontal filter bar
-    const filterBar = document.getElementById('galleryFilterBar');
-    const filterWrapper = document.getElementById('galleryFilterScrollWrapper');
-    if (filterBar && filterWrapper) {
-      const updateFade = () => {
-        const atEnd = filterBar.scrollLeft + filterBar.clientWidth >= filterBar.scrollWidth - 8;
-        filterWrapper.classList.toggle('scrolled-end', atEnd);
-      };
-      filterBar.addEventListener('scroll', updateFade, { passive: true });
-      window.addEventListener('resize', updateFade, { passive: true });
-      updateFade();
-    }
+    window.addEventListener('resize', () => {
+      const filterBar = document.getElementById('galleryFilterBar');
+      const filterWrapper = document.getElementById('galleryFilterScrollWrapper');
+      if (filterBar && filterWrapper) {
+        filterWrapper.classList.toggle('scrolled-end', filterBar.scrollLeft + filterBar.clientWidth >= filterBar.scrollWidth - 8);
+      }
+      const subBar = document.getElementById('gallerySubFilterBar');
+      const subWrapper = document.getElementById('gallerySubFilterScrollWrapper');
+      if (subBar && subWrapper) {
+        subWrapper.classList.toggle('scrolled-end', subBar.scrollLeft + subBar.clientWidth >= subBar.scrollWidth - 8);
+      }
+    }, { passive: true });
   },
 
   setGalleryTab(tab) {
     this.currentTab = tab;
+    this.currentCategory = 'all';
+    this.currentSubcategory = 'all';
     this.currentPage = 1;
 
     const btnArtworks = document.getElementById('btnTabArtworks');
     const btnProcess = document.getElementById('btnTabProcess');
-    const filterSection = document.getElementById('galleryFilterSection');
 
     if (btnArtworks) {
       btnArtworks.classList.toggle('active', tab === 'artworks');
@@ -661,21 +805,19 @@ const App = {
       btnProcess.classList.toggle('active', tab === 'process');
       btnProcess.setAttribute('aria-selected', String(tab === 'process'));
     }
-    if (filterSection) {
-      filterSection.classList.toggle('hidden', tab === 'process');
-    }
 
+    this.renderFilterBars();
     this.updateFilteredWorks();
     this.renderGallery();
   },
 
   filterByCategory(category, subSearch = '') {
     this.currentCategory = category;
+    this.currentSubcategory = 'all';
     this.currentTab = 'artworks';
 
     const btnArtworks = document.getElementById('btnTabArtworks');
     const btnProcess = document.getElementById('btnTabProcess');
-    const filterSection = document.getElementById('galleryFilterSection');
     if (btnArtworks) {
       btnArtworks.classList.add('active');
       btnArtworks.setAttribute('aria-selected', 'true');
@@ -683,9 +825,6 @@ const App = {
     if (btnProcess) {
       btnProcess.classList.remove('active');
       btnProcess.setAttribute('aria-selected', 'false');
-    }
-    if (filterSection) {
-      filterSection.classList.remove('hidden');
     }
 
     const searchInput = document.getElementById('gallerySearch');
@@ -695,13 +834,8 @@ const App = {
       if (searchInput) searchInput.value = subSearch;
       if (clearBtn) clearBtn.classList.remove('hidden');
     } else if (searchInput && this.searchQuery) {
-      // Keep clear button synced
       if (clearBtn) clearBtn.classList.remove('hidden');
     }
-
-    document.querySelectorAll('.gallery-filter-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.category === category);
-    });
 
     this.currentPage = 1;
     this.updateFilteredWorks();
@@ -709,12 +843,10 @@ const App = {
     // If searching a specific emotion tag in 'emotion' category yields 0 results, fall back to 'all'
     if (category === 'emotion' && subSearch && this.filteredWorks.length === 0) {
       this.currentCategory = 'all';
-      document.querySelectorAll('.gallery-filter-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.category === 'all');
-      });
       this.updateFilteredWorks();
     }
 
+    this.renderFilterBars();
     this.renderGallery();
 
     const gallerySection = document.getElementById('gallerySection');
@@ -729,7 +861,8 @@ const App = {
       : (this.data.student_works || []);
 
     this.filteredWorks = sourceList.filter(w => {
-      const matchCat = this.currentTab === 'process' || this.currentCategory === 'all' || w.category === this.currentCategory;
+      const matchCat = this.currentCategory === 'all' || w.category === this.currentCategory;
+      const matchSub = this.currentSubcategory === 'all' || w.subcategory === this.currentSubcategory;
 
       let matchSearch = true;
       if (this.searchQuery) {
@@ -739,10 +872,12 @@ const App = {
           (w.student_no && w.student_no.toLowerCase().includes(query)) ||
           (w.student_name && w.student_name.toLowerCase().includes(query)) ||
           (w.body && w.body.toLowerCase().includes(query)) ||
-          (w.category_label && w.category_label.toLowerCase().includes(query))
+          (w.category_label && w.category_label.toLowerCase().includes(query)) ||
+          (w.subcategory && w.subcategory.toLowerCase().includes(query)) ||
+          (w.source_section && w.source_section.toLowerCase().includes(query))
         );
       }
-      return matchCat && matchSearch;
+      return matchCat && matchSub && matchSearch;
     });
   },
 
@@ -821,9 +956,14 @@ const App = {
           <div class="p-3 sm:p-3.5 flex-1 flex flex-col justify-between">
             <div>
               <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
-                <span class="badge-tag badge-${item.category || 'general'} text-[10px] sm:text-[11px] py-0.5 px-2">
+                <span class="badge-tag badge-${item.category || 'general'} text-[10px] sm:text-[11px] py-0.5 px-2 max-w-full truncate">
                   ${item.category_label || '作品'}
                 </span>
+                ${item.subcategory ? `
+                  <span class="text-[10px] sm:text-[11px] font-medium text-slate-300 bg-slate-800/80 px-1.5 py-0.5 rounded border border-slate-700/80 truncate max-w-full">
+                    ${item.subcategory}
+                  </span>
+                ` : ''}
                 ${authorLabel ? `
                   <span class="text-[11px] font-mono font-bold text-indigo-300 bg-indigo-950/80 px-1.5 py-0.5 rounded border border-indigo-500/30 truncate max-w-full">
                     ${authorLabel}
@@ -1084,6 +1224,26 @@ const App = {
     if (tagEl) {
       tagEl.className = `badge-tag badge-${item.category || 'general'} text-xs`;
       tagEl.innerText = item.category_label || '跨領域美感作品';
+    }
+    const subTagEl = document.getElementById('lightboxSubTag');
+    if (subTagEl) {
+      if (item.subcategory) {
+        subTagEl.innerText = item.subcategory;
+        subTagEl.classList.remove('hidden');
+      } else {
+        subTagEl.innerText = '';
+        subTagEl.classList.add('hidden');
+      }
+    }
+    const sourceEl = document.getElementById('lightboxSource');
+    if (sourceEl) {
+      if (item.source_section) {
+        sourceEl.innerText = `原看板單元：${item.source_section}`;
+        sourceEl.classList.remove('hidden');
+      } else {
+        sourceEl.innerText = '';
+        sourceEl.classList.add('hidden');
+      }
     }
     if (studentEl) {
       studentEl.innerText = item.student_no ? `座號: #${item.student_no} ${item.student_name || ''}`.trim() : '';
