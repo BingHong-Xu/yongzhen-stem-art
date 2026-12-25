@@ -789,9 +789,11 @@ const AestheticLabs = {
         const isActive = btn.dataset.emotion === key;
         btn.setAttribute('aria-pressed', String(isActive));
         if (isActive) {
+          btn.classList.remove('border-slate-700', 'bg-slate-800/80');
           btn.classList.add('border-pink-400', 'bg-pink-950/70', 'ring-2', 'ring-pink-500/40');
         } else {
           btn.classList.remove('border-pink-400', 'bg-pink-950/70', 'ring-2', 'ring-pink-500/40');
+          btn.classList.add('border-slate-700', 'bg-slate-800/80');
         }
       });
 
@@ -799,7 +801,7 @@ const AestheticLabs = {
         countTag.textContent = `${item.featuredWorks.length} 件精選代表作`;
       }
 
-      const gridColsClass = item.featuredWorks.length === 2 ? 'grid-cols-2' : 'grid-cols-3';
+      const gridColsClass = item.featuredWorks.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3';
 
       displayBox.innerHTML = `
         <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-br ${item.bg} bg-opacity-30 border ${item.borderColor} relative overflow-hidden transition-all duration-300 shadow-lg" style="box-shadow: 0 10px 25px -5px ${item.glowColor}">
@@ -824,10 +826,12 @@ const AestheticLabs = {
                 六年甲班精選原創作品（點擊賞析）：
               </span>
             </div>
-            <div class="grid ${gridColsClass} gap-2">
-              ${item.featuredWorks.map(w => `
-                <button type="button" onclick="AestheticLabs.openEmotionArtwork('${w.id}')" class="lab-preview-card text-left p-1.5 rounded-xl bg-slate-900/85 border border-slate-700/80 hover:border-pink-400/70 cursor-pointer group flex flex-col justify-between">
-                  <div class="aspect-square w-full rounded-lg overflow-hidden bg-slate-950 mb-1.5 relative">
+            <div class="grid ${gridColsClass} gap-2.5 sm:gap-2">
+              ${item.featuredWorks.map((w, wIdx) => {
+                const isOddThird = item.featuredWorks.length === 3 && wIdx === 2;
+                return `
+                <button type="button" onclick="AestheticLabs.openEmotionArtwork('${w.id}')" class="lab-preview-card text-left p-2 sm:p-1.5 rounded-xl bg-slate-900/85 border border-slate-700/80 hover:border-pink-400/70 cursor-pointer group flex ${isOddThird ? 'col-span-2 sm:col-span-1 flex-row sm:flex-col items-center sm:items-stretch gap-3 sm:gap-0' : 'flex-col justify-between'}">
+                  <div class="${isOddThird ? 'w-20 h-20 sm:w-full sm:h-auto sm:aspect-square flex-shrink-0 mb-0 sm:mb-1.5' : 'aspect-square w-full mb-1.5'} rounded-lg overflow-hidden bg-slate-950 relative">
                     <img src="${w.img}" alt="${w.title}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.style.opacity='0.35'">
                     <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                       <span class="w-7 h-7 rounded-full bg-pink-600/90 text-white flex items-center justify-center shadow-md">
@@ -835,12 +839,14 @@ const AestheticLabs = {
                       </span>
                     </div>
                   </div>
-                  <div class="px-0.5 w-full">
-                    <h5 class="text-[11px] sm:text-xs font-bold text-white truncate group-hover:text-pink-300 transition-colors">${w.title}</h5>
-                    <p class="text-[10px] sm:text-[11px] text-slate-400 truncate">${w.author}</p>
+                  <div class="px-0.5 min-w-0 flex-1 sm:flex-none w-full">
+                    <h5 class="text-xs font-bold text-white leading-snug line-clamp-2 sm:line-clamp-1 group-hover:text-pink-300 transition-colors">${w.title}</h5>
+                    <p class="text-[11px] text-slate-300/90 truncate mt-0.5">${w.author}</p>
+                    ${isOddThird ? `<p class="text-[11px] text-slate-400 line-clamp-1 mt-0.5 sm:hidden">${w.quote || ''}</p>` : ''}
                   </div>
                 </button>
-              `).join('')}
+              `;
+              }).join('')}
             </div>
           </div>
 

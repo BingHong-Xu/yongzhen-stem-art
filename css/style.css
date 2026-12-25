@@ -419,6 +419,219 @@ h1, h2, h3 {
   max-height: 92dvh;
 }
 
+/* Hide browser native search cancel X so only the 44px custom clear button appears */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+/* Responsive Lightbox defaults (Portrait Mobile / Tablet Portrait / Desktop) */
+.lightbox-media-pane {
+  min-height: 200px;
+}
+
+@media (min-width: 640px) {
+  .lightbox-media-pane {
+    min-height: 260px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .lightbox-media-pane {
+    min-height: 460px;
+  }
+}
+
+.lightbox-img {
+  max-height: 40vh;
+  max-height: 40dvh;
+}
+
+@media (min-width: 640px) {
+  .lightbox-img {
+    max-height: 48vh;
+    max-height: 48dvh;
+  }
+}
+
+@media (min-width: 1024px) {
+  .lightbox-img {
+    max-height: 78vh;
+    max-height: 78dvh;
+  }
+}
+
+.lightbox-meta-pane {
+  max-height: 42vh;
+  max-height: 42dvh;
+}
+
+@media (min-width: 640px) {
+  .lightbox-meta-pane {
+    max-height: 40vh;
+    max-height: 40dvh;
+  }
+}
+
+@media (min-width: 1024px) {
+  .lightbox-meta-pane {
+    max-height: none;
+  }
+}
+
+/* Responsive Video & PDF modal sizing */
+.video-modal-html5 {
+  width: 100%;
+  max-height: 58vh;
+  max-height: 58dvh;
+  background: #000;
+}
+
+@media (min-width: 640px) {
+  .video-modal-html5 {
+    max-height: 66vh;
+    max-height: 66dvh;
+  }
+}
+
+.video-modal-yt-wrap {
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.pdf-modal-frame {
+  width: 100%;
+  height: 54vh;
+  height: 54dvh;
+  min-height: 220px;
+}
+
+@media (min-width: 640px) {
+  .pdf-modal-frame {
+    height: 66vh;
+    height: 66dvh;
+    min-height: 240px;
+  }
+}
+
+/* Short Mobile Landscape Optimizations (e.g., 812x375, 667x375, 844x390) */
+@media (max-height: 540px) and (orientation: landscape) {
+  .header-inner {
+    height: 3.5rem !important;
+  }
+
+  section[id] {
+    scroll-margin-top: 3.75rem;
+  }
+
+  .mobile-nav-drawer {
+    max-height: calc(100vh - 3.5rem);
+    max-height: calc(100dvh - 3.5rem);
+  }
+
+  .hero-section {
+    padding-top: 4.25rem !important;
+    padding-bottom: 2rem !important;
+  }
+
+  .hero-badges {
+    margin-bottom: 0.65rem !important;
+  }
+
+  .hero-headline {
+    font-size: 2rem !important;
+    line-height: 1.2 !important;
+    margin-bottom: 0.6rem !important;
+  }
+
+  .hero-subtitle {
+    font-size: 0.875rem !important;
+    line-height: 1.5 !important;
+    margin-bottom: 0.9rem !important;
+  }
+
+  .hero-ctas {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    max-width: none !important;
+    margin-bottom: 1.25rem !important;
+    gap: 0.5rem !important;
+  }
+
+  .hero-ctas > a,
+  .hero-ctas > button {
+    width: auto !important;
+    padding: 0.6rem 0.95rem !important;
+    font-size: 0.78rem !important;
+    min-height: 44px;
+  }
+
+  /* Side-by-side Lightbox in short mobile landscape so metadata & CTA are always readable */
+  .lightbox-panel {
+    flex-direction: row !important;
+    max-height: calc(100dvh - 1.25rem) !important;
+  }
+
+  .lightbox-media-pane {
+    flex: 1 1 56%;
+    min-height: 0 !important;
+    padding: 0.6rem !important;
+  }
+
+  .lightbox-img {
+    max-height: calc(100dvh - 5.5rem) !important;
+  }
+
+  .lightbox-mobile-bar {
+    padding-top: 0.45rem !important;
+  }
+
+  .lightbox-meta-pane {
+    width: 42% !important;
+    max-width: 22rem;
+    max-height: calc(100dvh - 1.25rem) !important;
+    border-top: 0 !important;
+    border-left: 1px solid rgb(30 41 59) !important;
+    padding: 0.9rem 1rem !important;
+  }
+
+  /* Compact Video & PDF modal so video + buttons fit inside 375px height */
+  .video-modal-panel {
+    padding: 0.65rem 0.9rem !important;
+    max-height: calc(100dvh - 1rem) !important;
+  }
+
+  .video-modal-header {
+    margin-bottom: 0.45rem !important;
+  }
+
+  .video-modal-html5 {
+    max-height: calc(100dvh - 7.75rem) !important;
+  }
+
+  .video-modal-yt-wrap {
+    max-width: calc((100dvh - 7.75rem) * 16 / 9);
+  }
+
+  .pdf-modal-bar {
+    flex-direction: row !important;
+    padding: 0.4rem 0.65rem !important;
+    gap: 0.5rem !important;
+  }
+
+  .pdf-modal-hint {
+    font-size: 0.75rem !important;
+  }
+
+  .pdf-modal-frame {
+    height: calc(100dvh - 8.25rem) !important;
+    min-height: 150px !important;
+  }
+}
+
 /* Stained Glass Canvas Box */
 .stained-glass-box {
   position: relative;
@@ -499,6 +712,8 @@ input[type="range"].touch-range {
 }
 
 .lab-color-pill {
+  min-height: 44px;
+  padding: 0.45rem 0.75rem;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 

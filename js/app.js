@@ -304,7 +304,7 @@ const App = {
                   </span>
                 </div>
                 <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 text-white text-[11px] font-mono font-bold border border-white/15">${durText}</span>
-                ${ep.orientation === 'portrait' ? `<span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-cyan-950/85 text-cyan-200 text-[10px] font-bold border border-cyan-500/40">直式影音</span>` : ''}
+                ${ep.orientation === 'portrait' ? `<span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-cyan-950/85 text-cyan-200 text-[11px] font-bold border border-cyan-500/40">直式影音</span>` : ''}
               </button>
             ` : ''}
             <div class="p-4 sm:p-5 pb-3">
@@ -396,7 +396,7 @@ const App = {
                     <i data-lucide="external-link" class="w-5 h-5"></i>
                   </span>
                 </div>
-                <span class="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-black/80 text-amber-300 text-[10px] font-bold border border-amber-500/40">需於 YouTube 觀看</span>
+                <span class="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-black/80 text-amber-300 text-[11px] font-bold border border-amber-500/40">需於 YouTube 觀看</span>
               </a>
             `) : ''}
             <div class="p-4">
@@ -956,11 +956,11 @@ const App = {
           <div class="p-3 sm:p-3.5 flex-1 flex flex-col justify-between">
             <div>
               <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
-                <span class="badge-tag badge-${item.category || 'general'} text-[10px] sm:text-[11px] py-0.5 px-2 max-w-full truncate">
+                <span class="badge-tag badge-${item.category || 'general'} text-[11px] py-0.5 px-2 max-w-full truncate">
                   ${item.category_label || '作品'}
                 </span>
                 ${item.subcategory ? `
-                  <span class="text-[10px] sm:text-[11px] font-medium text-slate-300 bg-slate-800/80 px-1.5 py-0.5 rounded border border-slate-700/80 truncate max-w-full">
+                  <span class="text-[11px] font-medium text-slate-300 bg-slate-800/80 px-1.5 py-0.5 rounded border border-slate-700/80 truncate max-w-full">
                     ${item.subcategory}
                   </span>
                 ` : ''}
@@ -992,6 +992,7 @@ const App = {
       return;
     }
 
+    const isNarrowMobile = window.innerWidth < 480;
     const isMobile = window.innerWidth < 640;
     const maxButtons = isMobile ? 3 : 7;
     let startPage = Math.max(1, this.currentPage - Math.floor(maxButtons / 2));
@@ -1001,35 +1002,35 @@ const App = {
     }
 
     let pageBtns = `
-      <button type="button" onclick="App.changePage(${this.currentPage - 1})" ${this.currentPage === 1 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border border-slate-700 text-xs sm:text-sm font-semibold text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 active:scale-95 touch-target">
+      <button type="button" onclick="App.changePage(${this.currentPage - 1})" ${this.currentPage === 1 ? 'disabled' : ''} class="px-3 sm:px-3.5 py-2 rounded-xl border border-slate-700 text-xs sm:text-sm font-semibold text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 active:scale-95 touch-target whitespace-nowrap">
         ‹ 上一頁
       </button>
     `;
 
-    if (startPage > 1) {
+    if (!isNarrowMobile && startPage > 1) {
       pageBtns += `
-        <button type="button" onclick="App.changePage(1)" class="min-w-[44px] h-11 sm:min-w-[40px] sm:h-10 rounded-xl border border-slate-700 text-xs sm:text-sm font-bold text-slate-300 hover:bg-slate-800 hover:text-white active:scale-95">1</button>
+        <button type="button" onclick="App.changePage(1)" class="min-w-[44px] h-11 rounded-xl border border-slate-700 text-xs sm:text-sm font-bold text-slate-300 hover:bg-slate-800 hover:text-white active:scale-95">1</button>
         ${startPage > 2 ? '<span class="px-1 text-slate-500 select-none">…</span>' : ''}
       `;
     }
 
     for (let p = startPage; p <= endPage; p++) {
       pageBtns += `
-        <button type="button" onclick="App.changePage(${p})" aria-current="${p === this.currentPage ? 'page' : 'false'}" class="min-w-[44px] h-11 sm:min-w-[40px] sm:h-10 rounded-xl border text-xs sm:text-sm font-bold transition-all ${p === this.currentPage ? 'bg-indigo-600 border-indigo-500 text-white shadow-md' : 'border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white'} active:scale-95">
+        <button type="button" onclick="App.changePage(${p})" aria-current="${p === this.currentPage ? 'page' : 'false'}" class="min-w-[44px] h-11 rounded-xl border text-xs sm:text-sm font-bold transition-all ${p === this.currentPage ? 'bg-indigo-600 border-indigo-500 text-white shadow-md' : 'border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white'} active:scale-95">
           ${p}
         </button>
       `;
     }
 
-    if (endPage < totalPages) {
+    if (!isNarrowMobile && endPage < totalPages) {
       pageBtns += `
         ${endPage < totalPages - 1 ? '<span class="px-1 text-slate-500 select-none">…</span>' : ''}
-        <button type="button" onclick="App.changePage(${totalPages})" class="min-w-[44px] h-11 sm:min-w-[40px] sm:h-10 rounded-xl border border-slate-700 text-xs sm:text-sm font-bold text-slate-300 hover:bg-slate-800 hover:text-white active:scale-95">${totalPages}</button>
+        <button type="button" onclick="App.changePage(${totalPages})" class="min-w-[44px] h-11 rounded-xl border border-slate-700 text-xs sm:text-sm font-bold text-slate-300 hover:bg-slate-800 hover:text-white active:scale-95">${totalPages}</button>
       `;
     }
 
     pageBtns += `
-      <button type="button" onclick="App.changePage(${this.currentPage + 1})" ${this.currentPage === totalPages ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border border-slate-700 text-xs sm:text-sm font-semibold text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 active:scale-95 touch-target">
+      <button type="button" onclick="App.changePage(${this.currentPage + 1})" ${this.currentPage === totalPages ? 'disabled' : ''} class="px-3 sm:px-3.5 py-2 rounded-xl border border-slate-700 text-xs sm:text-sm font-semibold text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-800 active:scale-95 touch-target whitespace-nowrap">
         下一頁 ›
       </button>
     `;
@@ -1351,8 +1352,8 @@ const App = {
         `;
       } else {
         container.innerHTML = `
-          <div class="flex flex-col gap-3">
-            <div class="aspect-video w-full bg-black rounded-xl overflow-hidden">
+          <div class="flex flex-col gap-2.5">
+            <div class="video-modal-yt-wrap aspect-video bg-black rounded-xl overflow-hidden">
               <iframe class="w-full h-full" src="https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0" title="${title}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
             </div>
             <div class="flex justify-end">
@@ -1367,9 +1368,9 @@ const App = {
     } else {
       const safePosterAttr = posterUrl ? `poster="${posterUrl}"` : '';
       container.innerHTML = `
-        <div class="flex flex-col gap-3">
+        <div class="flex flex-col gap-2.5">
           <div id="html5VideoBox" class="w-full bg-black rounded-xl overflow-hidden flex items-center justify-center border border-slate-800">
-            <video id="modalHtml5Video" controls autoplay playsinline preload="metadata" ${safePosterAttr} class="w-full max-h-[60dvh] sm:max-h-[68dvh] bg-black">
+            <video id="modalHtml5Video" controls autoplay playsinline preload="metadata" ${safePosterAttr} class="video-modal-html5">
               <source src="${url}" type="video/mp4">
               您的瀏覽器不支援 HTML5 影片播放。
             </video>
@@ -1433,9 +1434,9 @@ const App = {
     if (titleEl) titleEl.innerText = title;
 
     container.innerHTML = `
-      <div class="flex flex-col gap-3">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-xs sm:text-sm text-slate-300">
-          <span class="leading-relaxed">📱 手機或平板如無法滑動多頁 PDF，請點按鈕於新分頁全螢幕閱讀或下載：</span>
+      <div class="flex flex-col gap-2.5">
+        <div class="pdf-modal-bar flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-xs sm:text-sm text-slate-300">
+          <span class="pdf-modal-hint leading-snug">📱 如無法滑動多頁 PDF，請新分頁全螢幕閱讀或下載：</span>
           <div class="grid grid-cols-2 sm:flex items-center gap-2 flex-shrink-0">
             <a href="${url}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 touch-target whitespace-nowrap">
               <i data-lucide="external-link" class="w-4 h-4 flex-shrink-0"></i>
@@ -1447,7 +1448,7 @@ const App = {
             </a>
           </div>
         </div>
-        <iframe src="${url}#toolbar=1" title="${title}" class="w-full h-[54vh] sm:h-[66vh] min-h-[260px] rounded-xl border border-slate-700 bg-white"></iframe>
+        <iframe src="${url}#toolbar=1" title="${title}" class="pdf-modal-frame rounded-xl border border-slate-700 bg-white"></iframe>
       </div>
     `;
 
