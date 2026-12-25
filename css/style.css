@@ -609,11 +609,11 @@ input[type="search"]::-webkit-search-decoration {
   }
 
   .video-modal-html5 {
-    max-height: calc(100dvh - 7.75rem) !important;
+    max-height: calc(100dvh - 9.25rem) !important;
   }
 
   .video-modal-yt-wrap {
-    max-width: calc((100dvh - 7.75rem) * 16 / 9);
+    max-width: calc((100dvh - 9.25rem) * 16 / 9);
   }
 
   .pdf-modal-bar {
@@ -627,8 +627,8 @@ input[type="search"]::-webkit-search-decoration {
   }
 
   .pdf-modal-frame {
-    height: calc(100dvh - 8.25rem) !important;
-    min-height: 150px !important;
+    height: calc(100dvh - 9.75rem) !important;
+    min-height: 140px !important;
   }
 }
 
